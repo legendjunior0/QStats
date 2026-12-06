@@ -175,10 +175,10 @@ fun SettingsScreen(
         item {
             Panel(contentPadding = 0.dp) {
                 SettingRow(
-                    title = if (dumpActive) {
-                        "One-Time ADB (DUMP)"
-                    } else {
-                        "Shizuku service"
+                    title = when {
+                        dumpActive -> "One-Time ADB (DUMP)"
+                        status.shellSource == "Wireless ADB" -> "QStats Wireless ADB"
+                        else -> "Shizuku service"
                     },
                     supporting = status.detail.ifBlank {
                         if (setupCompleted) {
