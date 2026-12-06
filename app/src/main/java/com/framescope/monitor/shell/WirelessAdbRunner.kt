@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.SystemClock
 import io.github.rhythmcache.adb.AdbClient
 import io.github.rhythmcache.adb.FileKeyProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -196,10 +197,11 @@ class WirelessAdbRunner(private val context: Context) : ShellRunner {
         return try {
             withTimeoutOrNull(DISCOVERY_TIMEOUT_MS) {
                 suspendCancellableCoroutine { continuation ->
-                    val finished = AtomicBoolean(false)
+                    val claimed = AtomicBoolean(false)
+                    val stopped = AtomicBoolean(false)
                     lateinit var listener: NsdManager.DiscoveryListener
-                    fun stop() {
-                        if (finished.compareAndSet(false, true)) {
+                    fun stopDiscovery() {
+                        if (stopped.compareAndSet(false, true)) {
                             runCatching { nsd.stopServiceDiscovery(listener) }
                         }
                     }
@@ -207,7 +209,7 @@ class WirelessAdbRunner(private val context: Context) : ShellRunner {
                         override fun onDiscoveryStarted(serviceType: String) = Unit
                         override fun onDiscoveryStopped(serviceType: String) = Unit
                         override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                            stop()
+                            stopDiscovery()
                             if (continuation.isActive) continuation.resumeWithException(
                                 IllegalStateException("mDNS discovery failed (code $errorCode)")
                             )
@@ -216,17 +218,21 @@ class WirelessAdbRunner(private val context: Context) : ShellRunner {
                         override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
                         override fun onServiceFound(serviceInfo: NsdServiceInfo) {
                             if (!serviceInfo.serviceType.contains(serviceMarker, ignoreCase = true) ||
-                                finished.get()
+                                !claimed.compareAndSet(false, true)
                             ) return
-                            stop()
+                            // Keep discovery alive until resolveService returns the
+                            // endpoint; stopping it before resolution can invalidate
+                            // the result on some Android releases.
                             runCatching {
                                 nsd.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                                     override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {
+                                        stopDiscovery()
                                         if (continuation.isActive) continuation.resumeWithException(
                                             IllegalStateException("Could not resolve ADB service (code $errorCode)")
                                         )
                                     }
                                     override fun onServiceResolved(info: NsdServiceInfo) {
+                                        stopDiscovery()
                                         val address: InetAddress? = info.host
                                         val host = address?.hostAddress
                                         if (host.isNullOrBlank() || info.port !in 1..65535) {
@@ -239,19 +245,22 @@ class WirelessAdbRunner(private val context: Context) : ShellRunner {
                                     }
                                 })
                             }.onFailure {
+                                stopDiscovery()
                                 if (continuation.isActive) continuation.resumeWithException(it)
                             }
                         }
                     }
-                    continuation.invokeOnCancellation { stop() }
+                    continuation.invokeOnCancellation { stopDiscovery() }
                     runCatching {
                         nsd.discoverServices(serviceMarker, NsdManager.PROTOCOL_DNS_SD, listener)
                     }.onFailure {
-                        stop()
+                        stopDiscovery()
                         if (continuation.isActive) continuation.resumeWithException(it)
                     }
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             null
         } finally {
