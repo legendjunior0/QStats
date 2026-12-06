@@ -88,15 +88,16 @@ fun Panel(
     shape: Shape = MaterialTheme.shapes.large,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.86f),
+    borderColor: Color? = null,
     contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val resolvedBorderColor = borderColor ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.86f)
     Box(
         modifier = modifier.hairlineSurface(
             shape = shape,
             fill = containerColor,
-            hairline = borderColor
+            hairline = resolvedBorderColor
         )
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
