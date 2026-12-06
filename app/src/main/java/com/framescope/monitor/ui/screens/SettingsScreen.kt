@@ -80,6 +80,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val settings = container.settings
     val status by container.hub.status.collectAsState()
+    val wirelessStatus by container.hub.wirelessAdbStatus.collectAsState()
     val setupCompleted by settings.setupCompleted.flow.collectAsState()
     val diagnostic by container.engine.diagnostic.collectAsState()
     val themeMode by settings.themeMode.flow.collectAsState()
@@ -97,6 +98,7 @@ fun SettingsScreen(
         }.getOrNull()
     }
     var checking by remember { mutableStateOf(false) }
+    var wirelessPairingCode by remember { mutableStateOf("") }
     var connectMessage by remember { mutableStateOf<String?>(null) }
     var adbMessage by remember { mutableStateOf<String?>(null) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
