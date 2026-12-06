@@ -30,17 +30,21 @@ fun AppBackdrop(
     val motionEnabled = LocalMotionEnabled.current
     val brand = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.secondary
-    val transition = rememberInfiniteTransition(label = "oceanBackdrop")
-    val pulse by transition.animateFloat(
-        initialValue = 0.76f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(5600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "oceanGlow"
-    )
-    val glow = if (motionEnabled) pulse else 0.82f
+    val glow = if (motionEnabled) {
+        val transition = rememberInfiniteTransition(label = "oceanBackdrop")
+        val pulse by transition.animateFloat(
+            initialValue = 0.76f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(5600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "oceanGlow"
+        )
+        pulse
+    } else {
+        0.82f
+    }
 
     Box(modifier.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
