@@ -17,12 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import com.framescope.monitor.core.ThemeMode
 
 /**
- * Semantic colours.
- *
- * These are deliberately kept out of [androidx.compose.material3.ColorScheme]: a green frame
- * rate means "healthy", not "brand", and the brand colour stays free for interactive elements.
- * Every value has a light and a dark variant that was picked against its own surface, so the
- * palette stays legible in both themes and with Material You enabled.
+ * Semantic colours stay separate from the brand palette: green means healthy, amber means
+ * caution and red means critical. None of those signals are reused for decorative chrome.
  */
 @Immutable
 data class StatusColors(
@@ -39,63 +35,52 @@ data class StatusColors(
     val criticalContainer: Color,
     val onCriticalContainer: Color,
     val idle: Color,
-    /** Background of meters, tracks and disabled fills. */
     val track: Color,
-    /** Hairlines inside charts. */
     val grid: Color,
-    /** Emphasised hairlines, e.g. a threshold marker. */
     val gridStrong: Color
 )
 
 private val DarkStatus = StatusColors(
-    good = Color(0xFF4ADE9B),
-    onGood = Color(0xFF003824),
-    goodContainer = Color(0xFF0E3D2E),
-    onGoodContainer = Color(0xFFA7F3CE),
-    warn = Color(0xFFFFC44D),
-    onWarn = Color(0xFF3A2600),
-    warnContainer = Color(0xFF4A3300),
-    onWarnContainer = Color(0xFFFFDF9E),
-    critical = Color(0xFFFF7A7A),
-    onCritical = Color(0xFF4A0007),
-    criticalContainer = Color(0xFF5C0F14),
-    onCriticalContainer = Color(0xFFFFD9D9),
-    idle = Color(0xFF8FA0B8),
-    track = Color(0xFF123A58),
-    grid = Color(0xFF174361),
-    gridStrong = Color(0xFF2B6388)
+    good = Color(0xFF66B98D),
+    onGood = Color(0xFF082B1B),
+    goodContainer = Color(0xFF193B2B),
+    onGoodContainer = Color(0xFFB8E4C9),
+    warn = Color(0xFFD8AC63),
+    onWarn = Color(0xFF34250C),
+    warnContainer = Color(0xFF46351B),
+    onWarnContainer = Color(0xFFF2D9A9),
+    critical = Color(0xFFD98484),
+    onCritical = Color(0xFF3B1114),
+    criticalContainer = Color(0xFF4A2528),
+    onCriticalContainer = Color(0xFFF0C3C4),
+    idle = Color(0xFF89939B),
+    track = Color(0xFF282E33),
+    grid = Color(0xFF242A2F),
+    gridStrong = Color(0xFF414A52)
 )
 
 private val LightStatus = StatusColors(
-    good = Color(0xFF0B8A5B),
+    good = Color(0xFF347B55),
     onGood = Color(0xFFFFFFFF),
-    goodContainer = Color(0xFFC9F3DF),
-    onGoodContainer = Color(0xFF04311F),
-    warn = Color(0xFF8A5B00),
+    goodContainer = Color(0xFFD8EEE0),
+    onGoodContainer = Color(0xFF153B27),
+    warn = Color(0xFF896323),
     onWarn = Color(0xFFFFFFFF),
-    warnContainer = Color(0xFFFFE6B0),
-    onWarnContainer = Color(0xFF3A2600),
-    critical = Color(0xFFC0392F),
+    warnContainer = Color(0xFFF3E6C9),
+    onWarnContainer = Color(0xFF493514),
+    critical = Color(0xFFB64E50),
     onCritical = Color(0xFFFFFFFF),
-    criticalContainer = Color(0xFFFFDAD6),
-    onCriticalContainer = Color(0xFF410002),
-    idle = Color(0xFF6B7789),
-    track = Color(0xFFD8EAF4),
-    grid = Color(0xFFDDEEF6),
-    gridStrong = Color(0xFFBDD8E7)
+    criticalContainer = Color(0xFFF5DDDE),
+    onCriticalContainer = Color(0xFF4B1719),
+    idle = Color(0xFF737D83),
+    track = Color(0xFFE3E7E8),
+    grid = Color(0xFFE5E8E9),
+    gridStrong = Color(0xFFCDD4D7)
 )
 
-/**
- * Whether repeating, decorative motion is allowed.
- *
- * It is switched off when the system asks for animations to be removed, which keeps the
- * breathing indicators from going on forever for people who turned them off on purpose.
- */
+/** Repeating and decorative motion must follow the user's reduced-motion preference. */
 val LocalMotionEnabled = compositionLocalOf { true }
 
-/**
- * Access the semantic palette from any composable: `MaterialTheme.status.good`.
- */
 val LocalStatusColors = staticCompositionLocalOf { DarkStatus }
 
 val MaterialTheme.status: StatusColors
@@ -104,88 +89,89 @@ val MaterialTheme.status: StatusColors
     get() = LocalStatusColors.current
 
 /**
- * Brand palette sampled from the QStats launcher artwork.
- * Deep marine surfaces keep the interface calm; ice blue is reserved for the primary
- * interaction layer and clear blue supplies a quieter secondary accent.
+ * QStats brand colours sampled from the launcher artwork. The UI is intentionally built
+ * on graphite neutrals; these cool tones are accents, not the colour of every surface.
  */
 object QStatsPalette {
-    val DeepMarine = Color(0xFF012E56)
-    val Ocean = Color(0xFF1B69A0)
-    val ClearBlue = Color(0xFF5CA8D8)
-    val IceBlue = Color(0xFF9BD5F1)
-    val Frost = Color(0xFFD4F7FB)
-    val Midnight = Color(0xFF041B31)
+    val DeepMarine = Color(0xFF0B2535)
+    val Ocean = Color(0xFF2F667F)
+    val ClearBlue = Color(0xFF6D99AC)
+    val IceBlue = Color(0xFFA8D5E8)
+    val Frost = Color(0xFFE5F2F6)
+    val Midnight = Color(0xFF0B0D10)
+    val Graphite = Color(0xFF14181C)
+    val Slate = Color(0xFF252B30)
 }
 
 private val DarkScheme = darkColorScheme(
     primary = QStatsPalette.IceBlue,
-    onPrimary = Color(0xFF05263F),
-    primaryContainer = Color(0xFF164868),
-    onPrimaryContainer = QStatsPalette.Frost,
-    secondary = QStatsPalette.ClearBlue,
-    onSecondary = Color(0xFF06253C),
-    secondaryContainer = Color(0xFF103B5C),
-    onSecondaryContainer = Color(0xFFC0E9FA),
-    tertiary = QStatsPalette.Ocean,
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFF0C4167),
-    onTertiaryContainer = Color(0xFFD5F1FF),
+    onPrimary = Color(0xFF102A35),
+    primaryContainer = Color(0xFF2C4652),
+    onPrimaryContainer = Color(0xFFE5F2F6),
+    secondary = Color(0xFF91A2AB),
+    onSecondary = Color(0xFF1D292F),
+    secondaryContainer = Color(0xFF303A40),
+    onSecondaryContainer = Color(0xFFDCE4E8),
+    tertiary = QStatsPalette.ClearBlue,
+    onTertiary = Color(0xFF102832),
+    tertiaryContainer = Color(0xFF263D48),
+    onTertiaryContainer = Color(0xFFD3E7EE),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
     background = QStatsPalette.Midnight,
-    onBackground = QStatsPalette.Frost,
-    surface = Color(0xFF08233D),
-    onSurface = QStatsPalette.Frost,
-    surfaceVariant = Color(0xFF103653),
-    onSurfaceVariant = Color(0xFFA9DDF2),
-    surfaceContainerLowest = Color(0xFF031425),
-    surfaceContainerLow = Color(0xFF08223B),
-    surfaceContainer = Color(0xFF0B2D4B),
-    surfaceContainerHigh = Color(0xFF103B5C),
-    surfaceContainerHighest = Color(0xFF164868),
+    onBackground = Color(0xFFEEF0F1),
+    surface = Color(0xFF121518),
+    onSurface = Color(0xFFEEF0F1),
+    surfaceVariant = Color(0xFF22272C),
+    onSurfaceVariant = Color(0xFFA5ADB4),
+    surfaceContainerLowest = Color(0xFF0B0D0F),
+    surfaceContainerLow = Color(0xFF14181C),
+    surfaceContainer = Color(0xFF191E22),
+    surfaceContainerHigh = Color(0xFF20262B),
+    surfaceContainerHighest = Color(0xFF282F35),
     surfaceTint = QStatsPalette.IceBlue,
-    inverseSurface = QStatsPalette.Frost,
-    inverseOnSurface = QStatsPalette.Midnight,
-    outline = Color(0xFF39789E),
-    outlineVariant = Color(0xFF1D4D70),
+    inverseSurface = Color(0xFFE6EAEC),
+    inverseOnSurface = Color(0xFF191D20),
+    outline = Color(0xFF56616A),
+    outlineVariant = Color(0xFF30373D),
     scrim = Color(0xFF000000)
 )
 
 private val LightScheme = lightColorScheme(
     primary = QStatsPalette.Ocean,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFC8EBFA),
-    onPrimaryContainer = Color(0xFF07263D),
-    secondary = Color(0xFF397FAE),
+    primaryContainer = Color(0xFFD9EAF0),
+    onPrimaryContainer = Color(0xFF193440),
+    secondary = Color(0xFF637985),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDDF3FC),
-    onSecondaryContainer = Color(0xFF0B3655),
-    tertiary = Color(0xFF0B527F),
+    secondaryContainer = Color(0xFFE0E8EB),
+    onSecondaryContainer = Color(0xFF293940),
+    tertiary = Color(0xFF456B7A),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFD6F2FF),
-    onTertiaryContainer = Color(0xFF08263D),
+    tertiaryContainer = Color(0xFFDCE9ED),
+    onTertiaryContainer = Color(0xFF203842),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF0FAFF),
-    onBackground = Color(0xFF08263D),
-    surface = Color(0xFFFAFDFF),
-    onSurface = Color(0xFF08263D),
-    surfaceVariant = Color(0xFFE1F2FA),
-    onSurfaceVariant = Color(0xFF365B72),
+    background = Color(0xFFF1F3F2),
+    onBackground = Color(0xFF1B2124),
+    surface = Color(0xFFFAFBFA),
+    onSurface = Color(0xFF1B2124),
+    surfaceVariant = Color(0xFFE5E8E8),
+    onSurfaceVariant = Color(0xFF505B61),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF5FBFF),
-    surfaceContainer = Color(0xFFEDF7FC),
-    surfaceContainerHigh = Color(0xFFE3F1F8),
-    surfaceContainerHighest = Color(0xFFD8EBF5),
+    surfaceContainerLow = Color(0xFFF4F6F5),
+    surfaceContainer = Color(0xFFEDF0EF),
+    surfaceContainerHigh = Color(0xFFE6EAE9),
+    surfaceContainerHighest = Color(0xFFDCE2E1),
     surfaceTint = QStatsPalette.Ocean,
-    inverseSurface = Color(0xFF17384E),
-    inverseOnSurface = Color(0xFFEAF8FE),
-    outline = Color(0xFFA6C8DB),
-    outlineVariant = Color(0xFFD4E9F4),
+    inverseSurface = Color(0xFF2D3539),
+    inverseOnSurface = Color(0xFFEEF2F1),
+    outline = Color(0xFF9DA9AE),
+    outlineVariant = Color(0xFFD4DADB),
     scrim = Color(0xFF000000)
 )
 
@@ -213,8 +199,6 @@ fun FrameScopeTheme(
         typography = FrameScopeTypography,
         shapes = FrameScopeShapes,
         content = {
-            // Semantic colours survive a wallpaper change: the meaning of "healthy" cannot
-            // depend on the wallpaper the user picked, so only light/dark is swapped.
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalStatusColors provides if (dark) DarkStatus else LightStatus,
                 LocalSurfaceColors provides surfaceColors(colors),
