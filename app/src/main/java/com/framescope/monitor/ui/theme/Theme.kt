@@ -61,9 +61,9 @@ private val DarkStatus = StatusColors(
     criticalContainer = Color(0xFF5C0F14),
     onCriticalContainer = Color(0xFFFFD9D9),
     idle = Color(0xFF8FA0B8),
-    track = Color(0xFF232C3A),
-    grid = Color(0xFF263140),
-    gridStrong = Color(0xFF3C4A5E)
+    track = Color(0xFF123A58),
+    grid = Color(0xFF174361),
+    gridStrong = Color(0xFF2B6388)
 )
 
 private val LightStatus = StatusColors(
@@ -80,9 +80,9 @@ private val LightStatus = StatusColors(
     criticalContainer = Color(0xFFFFDAD6),
     onCriticalContainer = Color(0xFF410002),
     idle = Color(0xFF6B7789),
-    track = Color(0xFFE2E7EF),
-    grid = Color(0xFFE6EAF1),
-    gridStrong = Color(0xFFC3CDDA)
+    track = Color(0xFFD8EAF4),
+    grid = Color(0xFFDDEEF6),
+    gridStrong = Color(0xFFBDD8E7)
 )
 
 /**
@@ -103,78 +103,89 @@ val MaterialTheme.status: StatusColors
     @ReadOnlyComposable
     get() = LocalStatusColors.current
 
+/**
+ * Brand palette sampled from the QStats launcher artwork.
+ * Deep marine surfaces keep the interface calm; ice blue is reserved for the primary
+ * interaction layer and clear blue supplies a quieter secondary accent.
+ */
+object QStatsPalette {
+    val DeepMarine = Color(0xFF012E56)
+    val Ocean = Color(0xFF1B69A0)
+    val ClearBlue = Color(0xFF5CA8D8)
+    val IceBlue = Color(0xFF9BD5F1)
+    val Frost = Color(0xFFD4F7FB)
+    val Midnight = Color(0xFF041B31)
+}
+
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFF56C8F0),
-    onPrimary = Color(0xFF003547),
-    primaryContainer = Color(0xFF0B3E55),
-    onPrimaryContainer = Color(0xFFC4E9FF),
-    // The secondary role is a quiet slate blue. It used to be green, which put green on every
-    // tonal button, slider track and navigation indicator and made a healthy frame rate
-    // indistinguishable from the chrome around it.
-    secondary = Color(0xFF8FB3C9),
-    onSecondary = Color(0xFF0E2029),
-    secondaryContainer = Color(0xFF16303D),
-    onSecondaryContainer = Color(0xFFBBD9E8),
-    tertiary = Color(0xFFFFB877),
-    onTertiary = Color(0xFF442200),
-    tertiaryContainer = Color(0xFF5E3200),
-    onTertiaryContainer = Color(0xFFFFDDBB),
+    primary = QStatsPalette.IceBlue,
+    onPrimary = Color(0xFF05263F),
+    primaryContainer = Color(0xFF164868),
+    onPrimaryContainer = QStatsPalette.Frost,
+    secondary = QStatsPalette.ClearBlue,
+    onSecondary = Color(0xFF06253C),
+    secondaryContainer = Color(0xFF103B5C),
+    onSecondaryContainer = Color(0xFFC0E9FA),
+    tertiary = QStatsPalette.Ocean,
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFF0C4167),
+    onTertiaryContainer = Color(0xFFD5F1FF),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0A0E13),
-    onBackground = Color(0xFFE4EAF2),
-    surface = Color(0xFF0E131A),
-    onSurface = Color(0xFFE4EAF2),
-    surfaceVariant = Color(0xFF1B232E),
-    onSurfaceVariant = Color(0xFF98A6B8),
-    surfaceContainerLowest = Color(0xFF070A0E),
-    surfaceContainerLow = Color(0xFF11171F),
-    surfaceContainer = Color(0xFF151C25),
-    surfaceContainerHigh = Color(0xFF1B232E),
-    surfaceContainerHighest = Color(0xFF222B37),
-    surfaceTint = Color(0xFF56C8F0),
-    inverseSurface = Color(0xFFE4EAF2),
-    inverseOnSurface = Color(0xFF10151C),
-    outline = Color(0xFF38455A),
-    outlineVariant = Color(0xFF263140),
+    background = QStatsPalette.Midnight,
+    onBackground = QStatsPalette.Frost,
+    surface = Color(0xFF08233D),
+    onSurface = QStatsPalette.Frost,
+    surfaceVariant = Color(0xFF103653),
+    onSurfaceVariant = Color(0xFFA9DDF2),
+    surfaceContainerLowest = Color(0xFF031425),
+    surfaceContainerLow = Color(0xFF08223B),
+    surfaceContainer = Color(0xFF0B2D4B),
+    surfaceContainerHigh = Color(0xFF103B5C),
+    surfaceContainerHighest = Color(0xFF164868),
+    surfaceTint = QStatsPalette.IceBlue,
+    inverseSurface = QStatsPalette.Frost,
+    inverseOnSurface = QStatsPalette.Midnight,
+    outline = Color(0xFF39789E),
+    outlineVariant = Color(0xFF1D4D70),
     scrim = Color(0xFF000000)
 )
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF00678F),
+    primary = QStatsPalette.Ocean,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFC8E6FF),
-    onPrimaryContainer = Color(0xFF001E2C),
-    secondary = Color(0xFF4A6577),
+    primaryContainer = Color(0xFFC8EBFA),
+    onPrimaryContainer = Color(0xFF07263D),
+    secondary = Color(0xFF397FAE),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDDE9F1),
-    onSecondaryContainer = Color(0xFF10242F),
-    tertiary = Color(0xFF8A5000),
+    secondaryContainer = Color(0xFFDDF3FC),
+    onSecondaryContainer = Color(0xFF0B3655),
+    tertiary = Color(0xFF0B527F),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFDDB8),
-    onTertiaryContainer = Color(0xFF2C1700),
+    tertiaryContainer = Color(0xFFD6F2FF),
+    onTertiaryContainer = Color(0xFF08263D),
     error = Color(0xFFBA1A1A),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF6F8FB),
-    onBackground = Color(0xFF10151C),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF10151C),
-    surfaceVariant = Color(0xFFE8EDF4),
-    onSurfaceVariant = Color(0xFF4A5666),
+    background = Color(0xFFF0FAFF),
+    onBackground = Color(0xFF08263D),
+    surface = Color(0xFFFAFDFF),
+    onSurface = Color(0xFF08263D),
+    surfaceVariant = Color(0xFFE1F2FA),
+    onSurfaceVariant = Color(0xFF365B72),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF3F6FA),
-    surfaceContainer = Color(0xFFEEF2F7),
-    surfaceContainerHigh = Color(0xFFE8EDF4),
-    surfaceContainerHighest = Color(0xFFE2E8F0),
-    surfaceTint = Color(0xFF00678F),
-    inverseSurface = Color(0xFF2B333D),
-    inverseOnSurface = Color(0xFFEDF1F7),
-    outline = Color(0xFFC3CDDA),
-    outlineVariant = Color(0xFFDCE3EC),
+    surfaceContainerLow = Color(0xFFF5FBFF),
+    surfaceContainer = Color(0xFFEDF7FC),
+    surfaceContainerHigh = Color(0xFFE3F1F8),
+    surfaceContainerHighest = Color(0xFFD8EBF5),
+    surfaceTint = QStatsPalette.Ocean,
+    inverseSurface = Color(0xFF17384E),
+    inverseOnSurface = Color(0xFFEAF8FE),
+    outline = Color(0xFFA6C8DB),
+    outlineVariant = Color(0xFFD4E9F4),
     scrim = Color(0xFF000000)
 )
 
