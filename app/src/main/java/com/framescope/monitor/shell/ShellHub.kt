@@ -74,6 +74,10 @@ class ShellHub(
     )
     private val settings = appContext?.let { AppSettings(it) }
     private val adb = AdbTcpRunner(port = adbPort, keys = adbKeys)
+    /** QStats-owned TLS ADB backend; never delegates its session to Shizuku. */
+    private val wirelessAdb = appContext?.let { WirelessAdbRunner(it) }
+    val wirelessAdbStatus: StateFlow<WirelessAdbStatus> = wirelessAdb?.status
+        ?: MutableStateFlow(WirelessAdbStatus()).asStateFlow()
     private val adbRepairer: AdbBridgeRepairer get() = adb
 
     private val _status = MutableStateFlow(AccessStatus())
@@ -140,10 +144,31 @@ class ShellHub(
             runCatching { ensureAdbBridge(allowSetup = forceReconnect) }.getOrDefault(false)
         }
         publishAdbState(adbOk)
+        // This TLS connection is QStats' own ADB host session. It is restored
+        // from the saved key and mDNS endpoint even when Shizuku is stopped.
+        if (wirelessAdb?.isPaired == true) runCatching { wirelessAdb.reconnect() }
         _status.value
     }
 
     suspend fun requestPermission(): Boolean = shizukuRunner.requestPermission()
+
+    /** Complete the one-time Android Wireless debugging pairing in QStats itself. */
+    suspend fun setupWirelessAdb(pairingCode: String): String = withContext(Dispatchers.IO) {
+        val runner = wirelessAdb ?: return@withContext "Wireless ADB is unavailable in this test context."
+        val message = runner.pair(pairingCode)
+        if (runner.status.value.connected) {
+            publishAdbState(_adbReady.value)
+        }
+        message
+    }
+
+    /** Re-discover Android's randomized TLS ADB port and reconnect using QStats' saved key. */
+    suspend fun reconnectWirelessAdb(): String = withContext(Dispatchers.IO) {
+        val runner = wirelessAdb ?: return@withContext "Wireless ADB is unavailable in this test context."
+        if (!runner.isPaired) return@withContext "Pair QStats once using Wireless debugging first."
+        if (runner.reconnect()) "Wireless ADB reconnected: ${runner.status.value.endpoint}"
+        else runner.status.value.detail
+    }
 
     /**
      * One-time local ADB setup.
@@ -460,6 +485,20 @@ class ShellHub(
             }
         }
 
+        // A paired Wireless ADB session is an independent shell fallback.
+        // Its authentication key and TLS pairing are owned by this app.
+        if (wirelessAdb?.isPaired == true) {
+            try {
+                val result = wirelessAdb.exec(command, timeoutMs)
+                _lastError.value = null
+                return@withContext result
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Wireless debugging may be toggled off; try another valid shell.
+            }
+        }
+
         if (_adbReady.value || adb.authorisationStored) {
             try {
                 val result = adb.exec(command, timeoutMs)
@@ -571,6 +610,7 @@ class ShellHub(
     fun cleanup() {
         statusScope.cancel()
         adb.cleanup()
+        wirelessAdb?.cleanup()
         shizukuRunner.cleanup()
     }
 
