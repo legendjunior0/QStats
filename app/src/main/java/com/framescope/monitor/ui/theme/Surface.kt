@@ -63,8 +63,8 @@ val LocalSurfaceColors = compositionLocalOf {
 /**
  * Paints a flat surface with a hairline around it.
  *
- * The fill and the border are the whole treatment: no shadow, no sheen, no gradient. Depth comes
- * from the surface steps in the colour scheme, not from effects on top of them.
+ * A restrained vertical sheen and a single hairline create depth without the heavy shadows
+ * that clutter dense monitoring screens.
  */
 @Composable
 fun Modifier.hairlineSurface(
