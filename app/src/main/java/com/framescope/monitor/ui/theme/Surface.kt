@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -71,5 +72,10 @@ fun Modifier.hairlineSurface(
     fill: Color = LocalSurfaceColors.current.fill,
     hairline: Color = LocalSurfaceColors.current.hairline
 ): Modifier = this
-    .background(color = fill, shape = shape)
-    .border(width = 1.dp, color = hairline, shape = shape)
+    .background(
+        brush = Brush.verticalGradient(
+            colors = listOf(fill, fill.copy(alpha = 0.94f))
+        ),
+        shape = shape
+    )
+    .border(width = 1.dp, color = hairline.copy(alpha = 0.88f), shape = shape)
