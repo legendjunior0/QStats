@@ -67,7 +67,7 @@ fun TimeAxis(durationMs: Long, sampleCount: Int) {
 fun TelemetryChart(
     series: List<TelemetrySeries>,
     modifier: Modifier = Modifier,
-    height: androidx.compose.ui.unit.Dp = 150.dp
+    height: androidx.compose.ui.unit.Dp = 195.dp
 ) {
     val usable = series.filter { it.values.size >= 2 }
     if (usable.isEmpty()) {
@@ -109,8 +109,13 @@ fun TelemetryChart(
             }
             drawPath(
                 path = path,
+                color = line.color.copy(alpha = 0.16f),
+                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawPath(
+                path = path,
                 color = line.color,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
             )
         }
     }
@@ -154,7 +159,7 @@ fun SpikeChart(
     values: List<Float>,
     color: Color,
     modifier: Modifier = Modifier,
-    height: androidx.compose.ui.unit.Dp = 130.dp
+    height: androidx.compose.ui.unit.Dp = 169.dp
 ) {
     val clean = values.mapNotNull { it.finiteOrNull()?.takeIf { v -> v >= 0f } }
     if (clean.size < 2) {
