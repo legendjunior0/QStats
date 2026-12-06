@@ -67,7 +67,6 @@ import com.framescope.monitor.ui.components.Sparkline
 import com.framescope.monitor.ui.components.StatCell
 import com.framescope.monitor.ui.components.StatusPill
 import com.framescope.monitor.ui.components.TerminalBlock
-import com.framescope.monitor.ui.components.fpsStateColor
 import com.framescope.monitor.ui.components.rememberPulseAlpha
 import com.framescope.monitor.ui.theme.MonoInline
 import com.framescope.monitor.ui.theme.Space
@@ -857,7 +856,6 @@ private fun SystemPanel(system: SystemMetrics) {
 @Composable
 private fun HistoryPanel(fps: FpsState, series: List<Float>, layer: String?, threshold: Int) {
     val history = series.ifEmpty { fps.history }.filter { it.finiteOrNull() != null }
-    val stateColor = fpsStateColor(fps.fps, threshold)
     val min = history.minOrNull()
     val avg = if (history.isEmpty()) null else history.average().toFloat().finiteOrNull()
     val max = history.maxOrNull()
@@ -868,24 +866,30 @@ private fun HistoryPanel(fps: FpsState, series: List<Float>, layer: String?, thr
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "${history.size} seconds",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "target $threshold fps",
-                style = MonoInline,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                Text(
+                    text = "LIVE TRACE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Text(
+                    text = "${history.size}s sampling window",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            StatusPill(
+                text = "TARGET $threshold FPS",
+                color = MaterialTheme.colorScheme.primary
             )
         }
         Sparkline(
             values = history,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp)
-                .padding(top = Space.md),
-            color = stateColor,
+                .height(195.dp)
+                .padding(top = Space.lg),
+            color = MaterialTheme.colorScheme.primary,
             target = threshold.toFloat()
         )
         Row(
