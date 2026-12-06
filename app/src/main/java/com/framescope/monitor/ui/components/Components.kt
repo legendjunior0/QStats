@@ -335,7 +335,32 @@ fun Sparkline(
 ) {
     val glowAlpha = rememberPulseAlpha(1500)
     Canvas(modifier = modifier) {
-        if (values.size < 2) return@Canvas
+        // Keep a real plot scaffold visible while the sampler is warming up.
+        for (i in 0..4) {
+            val y = size.height * i / 4f
+            val x = size.width * i / 4f
+            drawLine(
+                color = gridColor.copy(alpha = 0.42f),
+                start = Offset(0f, y),
+                end = Offset(size.width, y),
+                strokeWidth = 1.dp.toPx()
+            )
+            drawLine(
+                color = gridColor.copy(alpha = 0.22f),
+                start = Offset(x, 0f),
+                end = Offset(x, size.height),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+        if (values.size < 2) {
+            drawLine(
+                color = trackColor,
+                start = Offset(0f, size.height),
+                end = Offset(size.width, size.height),
+                strokeWidth = 1.dp.toPx()
+            )
+            return@Canvas
+        }
         val refValues = reference?.mapNotNull { it.finiteOrNull()?.takeIf { v -> v > 0f } }.orEmpty()
         val ceiling = maxOf(
             target ?: 0f,
