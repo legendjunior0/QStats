@@ -331,7 +331,7 @@ fun Sparkline(
     gridColor: Color = MaterialTheme.status.grid,
     /** A second, step-like line: the cap the game was actually presenting at. */
     reference: List<Float>? = null,
-    referenceColor: Color = Color(0x99FFC857)
+    referenceColor: Color = Color(0x999BD5F1)
 ) {
     val glowAlpha = rememberPulseAlpha(1500)
     Canvas(modifier = modifier) {
