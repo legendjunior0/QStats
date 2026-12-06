@@ -1291,7 +1291,7 @@ private fun FrameTimeCard(session: SessionRecord) {
         Text("Frame Time(ms)", style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(Space.sm))
-        SpikeChart(session.frameTimeSeries, Color(0xFF7DD3FC))
+        SpikeChart(session.frameTimeSeries, Color(0xFF9BD5F1))
         TimeAxis(session.durationMs, session.frameTimeSeries.size)
     }
 }
@@ -1309,7 +1309,7 @@ private fun CpuUsageCard(session: SessionRecord) {
         )
     }
     val lines = listOf(
-        TelemetrySeries("Total", session.cpuSeries, Color(0xFFA78BFA), "%", 0f, 100f)
+        TelemetrySeries("Total", session.cpuSeries, Color(0xFF5CA8D8), "%", 0f, 100f)
     ) + groups
     Panel {
         Text("CPU usage(%)", style = MaterialTheme.typography.titleSmall,
@@ -1346,7 +1346,7 @@ private fun CpuFrequencyCard(session: SessionRecord) {
         )
     }
     val lines = listOf(
-        TelemetrySeries("Fastest core", total, Color(0xFFA78BFA), "MHz", 0f, ceiling)
+        TelemetrySeries("Fastest core", total, Color(0xFF5CA8D8), "MHz", 0f, ceiling)
     ) + groups
     Panel {
         Text("CPU frequency(MHz)", style = MaterialTheme.typography.titleSmall,
@@ -1372,8 +1372,8 @@ private fun PowerCapacityCard(session: SessionRecord) {
     val battery = session.batterySeries
     val ceiling = (power.maxOrNull() ?: 1f) * 1.15f
     val lines = listOf(
-        TelemetrySeries("Power(W)", power, Color(0xFF60A5FA), "W", 0f, ceiling),
-        TelemetrySeries("Capacity(%)", battery, Color(0xFFCBD5E1), "%", 0f, 100f)
+        TelemetrySeries("Power(W)", power, Color(0xFF1B69A0), "W", 0f, ceiling),
+        TelemetrySeries("Capacity(%)", battery, Color(0xFFD4F7FB), "%", 0f, 100f)
     )
     Panel {
         Text("Power(W) & Capacity %", style = MaterialTheme.typography.titleSmall,
@@ -1416,7 +1416,7 @@ private fun CpuTemperatureCard(session: SessionRecord) {
                 listOf(TelemetrySeries(
                     if (useHotspot) "SoC hotspot" else "CPU/SoC sensor",
                     temps,
-                    Color(0xFF93C5FD),
+                    Color(0xFF78C5E8),
                     "°C",
                     bounds.first,
                     bounds.second
@@ -1473,9 +1473,9 @@ private fun ShellLogsCard(logs: String) {
 
 @Composable
 private fun groupColor(index: Int): Color = listOf(
-    Color(0xFFA78BFA),
-    Color(0xFF22D3EE),
-    Color(0xFF2DD4BF),
+    Color(0xFF5CA8D8),
+    Color(0xFF78C5E8),
+    Color(0xFF5CA8D8),
     Color(0xFFFB923C),
     Color(0xFFF472B6),
     Color(0xFFA3E635)
