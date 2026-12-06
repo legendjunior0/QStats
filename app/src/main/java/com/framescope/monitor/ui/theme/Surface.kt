@@ -50,13 +50,13 @@ internal fun surfaceColors(scheme: ColorScheme) = SurfaceColors(
 
 val LocalSurfaceColors = compositionLocalOf {
     SurfaceColors(
-        fill = Color(0xFF0E131A),
-        fillNested = Color(0xFF1B232E),
-        well = Color(0xFF070A0E),
-        hairline = Color(0xFF263140),
-        hairlineStrong = Color(0xFF38455A),
-        backdropTop = Color(0xFF0A0E13),
-        backdropBottom = Color(0xFF11171F)
+        fill = Color(0xFF08233D),
+        fillNested = Color(0xFF103B5C),
+        well = Color(0xFF031425),
+        hairline = Color(0xFF1D4D70),
+        hairlineStrong = Color(0xFF39789E),
+        backdropTop = Color(0xFF041B31),
+        backdropBottom = Color(0xFF08223B)
     )
 }
 
