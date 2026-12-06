@@ -24,6 +24,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -489,6 +490,82 @@ fun SettingsScreen(
                             Text("Copy steps")
                         }
                     }
+                }
+            }
+        }
+
+        item { SectionHeader("QStats Wireless ADB · independent of Shizuku") }
+
+        item {
+            Panel(contentPadding = 0.dp) {
+                Column(Modifier.padding(Space.lg)) {
+                    Text(
+                        "Pair QStats directly with Android's Wireless debugging. The app saves its own ADB identity, discovers the changing TLS port, and reconnects without using Shizuku.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Space.sm))
+                    OutlinedTextField(
+                        value = wirelessPairingCode,
+                        onValueChange = { wirelessPairingCode = it.filter(Char::isDigit).take(6) },
+                        label = { Text("6-digit pairing code") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(Space.sm))
+                    Text(
+                        text = when {
+                            wirelessStatus.connected -> "Connected · ${wirelessStatus.endpoint}"
+                            wirelessStatus.paired -> "Paired · waiting for Wireless debugging"
+                            else -> "Not paired yet"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (wirelessStatus.connected) MaterialTheme.status.good
+                            else MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        wirelessStatus.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(Space.md))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        FilledTonalButton(
+                            enabled = !checking && wirelessPairingCode.length == 6,
+                            onClick = {
+                                checking = true
+                                adbMessage = "Discovering the pairing service and pairing QStats…"
+                                scope.launch {
+                                    adbMessage = runCatching {
+                                        container.hub.setupWirelessAdb(wirelessPairingCode)
+                                    }.getOrElse { it.describe() }
+                                    wirelessPairingCode = ""
+                                    checking = false
+                                }
+                            }
+                        ) {
+                            Text("Pair & connect")
+                        }
+                        OutlinedButton(
+                            enabled = !checking && wirelessStatus.paired,
+                            onClick = {
+                                checking = true
+                                scope.launch {
+                                    adbMessage = runCatching {
+                                        container.hub.reconnectWirelessAdb()
+                                    }.getOrElse { it.describe() }
+                                    checking = false
+                                }
+                            }
+                        ) {
+                            Text("Reconnect")
+                        }
+                    }
+                    Text(
+                        "One-time steps: enable Developer options → Wireless debugging → Pair device with pairing code, then enter the code above. Keep Wireless debugging enabled for automatic TLS reconnects. Pairing is saved; don't pair again unless you revoke debugging authorizations.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
