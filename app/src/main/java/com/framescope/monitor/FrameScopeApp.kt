@@ -30,7 +30,6 @@ class FrameScopeApp : Application() {
         runCatching {
             container = AppContainer(this)
             container.engine.androidContext = applicationContext
-            container.engine.start()
         }.onFailure { CrashLog.write(this, it) }
         // The Shizuku connection check runs in the background and a
         // failure there must never take the interface down with it.
@@ -69,13 +68,17 @@ class AppContainer(context: Context) {
         scope.launch {
             settings.measurementEnabled.flow.collect { enabled ->
                 if (!enabled) {
+                    MonitoringService.stop(context.applicationContext)
                     if (overlay.running.value) {
                         resumeOverlay = true
                         overlay.stop()
                     }
-                } else if (resumeOverlay) {
-                    resumeOverlay = false
-                    overlay.start()
+                } else {
+                    MonitoringService.start(context.applicationContext)
+                    if (resumeOverlay) {
+                        resumeOverlay = false
+                        overlay.start()
+                    }
                 }
             }
         }
