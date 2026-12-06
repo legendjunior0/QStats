@@ -5,6 +5,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,8 +111,13 @@ fun FrameScopeRoot(
                         AnimatedContent(
                             targetState = tab,
                             transitionSpec = {
-                                fadeIn(animationSpec = tween(220)) togetherWith
-                                    fadeOut(animationSpec = tween(160))
+                                (
+                                    slideInHorizontally(animationSpec = tween(260)) { it / 14 } +
+                                        fadeIn(animationSpec = tween(230))
+                                ) togetherWith (
+                                    slideOutHorizontally(animationSpec = tween(210)) { -it / 18 } +
+                                        fadeOut(animationSpec = tween(170))
+                                )
                             },
                             label = "tab"
                         ) { current ->
@@ -167,12 +174,12 @@ private fun FrameScopeNavigationBar(
                 onClick = { onSelect(entry) },
                 icon = { Icon(entry.icon, contentDescription = null) },
                 label = { Text(entry.label) },
-                // The indicator is a neutral step. A coloured one would put a second signal
-                // colour on screen next to the frame rate reading.
+                // Brand blue marks navigation state; frame-health colours remain
+                // reserved for measured values and system status.
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
