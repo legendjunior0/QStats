@@ -455,8 +455,8 @@ private fun HudPreview(
                             .height(46.dp),
                         color = HudGood,
                         target = threshold.toFloat(),
-                        trackColor = androidx.compose.ui.graphics.Color(0xFF1E2733),
-                        gridColor = androidx.compose.ui.graphics.Color(0xFF2C3846)
+                        trackColor = MaterialTheme.status.track,
+                        gridColor = MaterialTheme.status.grid
                     )
                 }
                 if (expanded && style.uppercase() != "COMPACT") {
