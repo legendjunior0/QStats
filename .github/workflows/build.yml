@@ -1,7 +1,7 @@
 name: Build APK
 on:
   push:
-    branches: [ main, fix/fps-overlay ]
+    branches: [ main, fix/fps-overlay, app-icon-customization ]
   pull_request:
     branches: [ main, fix/fps-overlay ]
   workflow_dispatch:
@@ -35,7 +35,7 @@ jobs:
           if [ -z "$SDKMANAGER" ]; then SDKMANAGER=$(command -v sdkmanager || true); fi
           if [ -n "$SDKMANAGER" ]; then
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-            "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || \
+            "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" || \
               echo "sdkmanager ne packages install nahi kiye - preinstalled SDK par chalega"
           else
             echo "sdkmanager nahi mila - runner ke preinstalled SDK par chalega"
