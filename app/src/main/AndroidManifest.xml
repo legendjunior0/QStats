@@ -74,6 +74,20 @@
             </intent-filter>
         </activity>
 
+        <!-- User-started monitoring owner. Like Scene's always-enabled
+             accessibility component, this is an explicit long-lived Android
+             component; unlike accessibility, it uses a visible foreground
+             notification and does not request accessibility privileges. -->
+        <service
+            android:name=".MonitoringService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="continuous_device_performance_monitoring" />
+        </service>
+
         <service
             android:name=".overlay.OverlayService"
             android:exported="false"
