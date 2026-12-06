@@ -44,15 +44,15 @@ private const val PAGE_H = 1754
 private const val MARGIN = 60
 private const val CONTENT_W = PAGE_W - 2 * MARGIN
 
-private val BG = Color.parseColor("#0B1220")
-private val CARD = Color.parseColor("#152139")
-private val PRIMARY = Color.parseColor("#E8EEF7")
-private val MUTED = Color.parseColor("#9AA9BF")
+private val BG = Color.parseColor("#041B31")
+private val CARD = Color.parseColor("#0B2D4B")
+private val PRIMARY = Color.parseColor("#D4F7FB")
+private val MUTED = Color.parseColor("#A9DDF2")
 private val GREEN = Color.parseColor("#22C55E")
 private val AMBER = Color.parseColor("#F59E0B")
 private val RED = Color.parseColor("#EF4444")
-private val CYAN = Color.parseColor("#38BDF8")
-private val GRID = Color.parseColor("#26354D")
+private val CYAN = Color.parseColor("#9BD5F1")
+private val GRID = Color.parseColor("#1D4D70")
 
 private data class ShareStat(val label: String, val value: String, val color: Int)
 
