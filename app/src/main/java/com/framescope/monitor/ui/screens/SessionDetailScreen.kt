@@ -1473,12 +1473,12 @@ private fun ShellLogsCard(logs: String) {
 
 @Composable
 private fun groupColor(index: Int): Color = listOf(
+    Color(0xFF1B69A0),
     Color(0xFF5CA8D8),
     Color(0xFF78C5E8),
-    Color(0xFF5CA8D8),
-    Color(0xFFFB923C),
-    Color(0xFFF472B6),
-    Color(0xFFA3E635)
+    Color(0xFF9BD5F1),
+    Color(0xFF397FAE),
+    Color(0xFF2C84B8)
 )[index % 6]
 
 private fun formatDuration(ms: Long): String {
