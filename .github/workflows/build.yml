@@ -1,4 +1,5 @@
 name: Build APK
+# Triggered on the QStats icon-and-interface customization branch.
 on:
   push:
     branches: [ main, fix/fps-overlay, app-icon-customization ]
