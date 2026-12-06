@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.sp
  * Two families on purpose: the interface is set in the system sans, every number is set in
  * monospace so digits keep their column while they tick.
  */
-private val Ui = FontFamily.Default
+private val Ui = FontFamily.SansSerif
 private val Mono = FontFamily.Monospace
 
 private val TrimmedLineHeight = LineHeightStyle(
@@ -65,15 +65,15 @@ val FrameScopeTypography = Typography(
     titleLarge = TextStyle(
         fontFamily = Ui,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.1).sp
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.25).sp
     ),
     titleMedium = TextStyle(
         fontFamily = Ui,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.sp
     ),
     titleSmall = TextStyle(
@@ -166,10 +166,10 @@ val MonoCaption = TextStyle(
 /** Group label above a block of content. */
 val SectionLabel = TextStyle(
     fontFamily = Ui,
-    fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
-    letterSpacing = 0.3.sp
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 11.sp,
+    lineHeight = 15.sp,
+    letterSpacing = 1.0.sp
 )
 
 /** Monospace body copy, used for shell output. */
