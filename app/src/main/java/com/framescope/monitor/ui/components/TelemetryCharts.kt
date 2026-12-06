@@ -109,13 +109,13 @@ fun TelemetryChart(
             }
             drawPath(
                 path = path,
-                color = line.color.copy(alpha = 0.16f),
-                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                color = line.color.copy(alpha = 0.08f),
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
             )
             drawPath(
                 path = path,
                 color = line.color,
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
             )
         }
     }
