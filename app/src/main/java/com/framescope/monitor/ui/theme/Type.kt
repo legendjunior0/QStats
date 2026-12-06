@@ -169,7 +169,7 @@ val SectionLabel = TextStyle(
     fontWeight = FontWeight.SemiBold,
     fontSize = 11.sp,
     lineHeight = 15.sp,
-    letterSpacing = 1.0.sp
+    letterSpacing = 0.35.sp
 )
 
 /** Monospace body copy, used for shell output. */
