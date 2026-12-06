@@ -159,7 +159,7 @@ private fun FrameScopeNavigationBar(
     NavigationBar(
         modifier = modifier.drawBehind {
             drawLine(
-                color = colors.hairlineStrong,
+                color = colors.hairline,
                 start = Offset(0f, 0f),
                 end = Offset(size.width, 0f),
                 strokeWidth = 1.dp.toPx()
@@ -174,12 +174,12 @@ private fun FrameScopeNavigationBar(
                 onClick = { onSelect(entry) },
                 icon = { Icon(entry.icon, contentDescription = null) },
                 label = { Text(entry.label) },
-                // Brand blue marks navigation state; frame-health colours remain
-                // reserved for measured values and system status.
+                // Keep navigation quiet; the selected icon carries the brand accent while
+                // labels remain neutral and readable.
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
