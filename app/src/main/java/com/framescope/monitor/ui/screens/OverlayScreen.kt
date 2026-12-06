@@ -586,7 +586,7 @@ private fun overlayRowValue(
     else -> "--"
 }
 
-private val HudBackground = androidx.compose.ui.graphics.Color(0xF00B0F14)
-private val HudText = androidx.compose.ui.graphics.Color(0xFFE2E8F0)
-private val HudMuted = androidx.compose.ui.graphics.Color(0xFF7DD3FC)
+private val HudBackground = androidx.compose.ui.graphics.Color(0xF0061D32)
+private val HudText = androidx.compose.ui.graphics.Color(0xFFD4F7FB)
+private val HudMuted = androidx.compose.ui.graphics.Color(0xFF9BD5F1)
 private val HudGood = androidx.compose.ui.graphics.Color(0xFF4ADE80)
