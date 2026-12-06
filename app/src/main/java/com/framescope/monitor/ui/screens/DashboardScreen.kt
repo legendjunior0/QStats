@@ -60,6 +60,7 @@ import com.framescope.monitor.shell.AccessState
 import com.framescope.monitor.ui.FrameScopeScreen
 import com.framescope.monitor.ui.components.BarMeter
 import com.framescope.monitor.ui.components.FpsGauge
+import com.framescope.monitor.ui.components.fpsStateColor
 import com.framescope.monitor.ui.components.MetricLine
 import com.framescope.monitor.ui.components.Panel
 import com.framescope.monitor.ui.components.SectionHeader
