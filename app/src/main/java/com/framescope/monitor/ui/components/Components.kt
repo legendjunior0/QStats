@@ -88,8 +88,8 @@ fun Panel(
     shape: Shape = MaterialTheme.shapes.large,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-    contentPadding: Dp = Space.lg,
+    borderColor: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.86f),
+    contentPadding: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Box(
@@ -131,9 +131,9 @@ fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = text.uppercase(),
+            text = text,
             style = SectionLabel,
-            color = MaterialTheme.colorScheme.secondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
         trailing?.invoke(this)
@@ -333,7 +333,6 @@ fun Sparkline(
     reference: List<Float>? = null,
     referenceColor: Color = Color(0x999BD5F1)
 ) {
-    val glowAlpha = rememberPulseAlpha(1500)
     Canvas(modifier = modifier) {
         // Keep a real plot scaffold visible while the sampler is warming up.
         for (i in 0..4) {
@@ -409,27 +408,22 @@ fun Sparkline(
         drawPath(
             path = fill,
             brush = Brush.verticalGradient(
-                colors = listOf(color.copy(alpha = 0.26f), color.copy(alpha = 0f))
+                colors = listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0f))
             )
         )
         // A restrained halo adds depth without obscuring the measured trace.
         drawPath(
             path = line,
-            color = color.copy(alpha = 0.18f * glowAlpha),
-            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+            color = color.copy(alpha = 0.09f),
+            style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
         )
-        drawPath(path = line, color = color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path = line, color = color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
 
-        // The newest sample gets a soft animated ice-blue beacon. Reduced motion
-        // disables the breathing alpha through LocalMotionEnabled.
+        // A small, static end marker identifies the newest sample without making
+        // the chart appear to pulse continuously.
         val head = points.last()
-        drawCircle(
-            color = color.copy(alpha = 0.18f + 0.14f * glowAlpha),
-            radius = 7.dp.toPx(),
-            center = head
-        )
-        drawCircle(color = color.copy(alpha = 0.42f), radius = 4.dp.toPx(), center = head)
-        drawCircle(color = color, radius = 2.5.dp.toPx(), center = head)
+        drawCircle(color = color.copy(alpha = 0.18f), radius = 5.dp.toPx(), center = head)
+        drawCircle(color = color, radius = 2.25.dp.toPx(), center = head)
 
         // Baseline keeps the chart anchored when the values sit near the top.
         drawLine(
