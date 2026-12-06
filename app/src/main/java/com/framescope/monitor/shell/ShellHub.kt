@@ -147,6 +147,7 @@ class ShellHub(
         // This TLS connection is QStats' own ADB host session. It is restored
         // from the saved key and mDNS endpoint even when Shizuku is stopped.
         if (wirelessAdb?.isPaired == true) runCatching { wirelessAdb.reconnect() }
+        publishAdbState(adbOk)
         _status.value
     }
 
@@ -653,6 +654,23 @@ class ShellHub(
                 userServiceConnected = false,
                 commandVerified = true,
                 shellSource = "App shell (DUMP)",
+                adbReady = adbReady,
+                adbAuthorised = adbAuthorised,
+                adbFingerprint = fingerprint
+            )
+        }
+
+        val wireless = wirelessAdb?.status?.value
+        if (wireless?.connected == true) {
+            return AccessStatus(
+                state = AccessState.READY,
+                detail = wireless.detail,
+                checkedAt = System.currentTimeMillis(),
+                permissionGranted = true,
+                binderAvailable = details.binderAvailable,
+                userServiceConnected = false,
+                commandVerified = true,
+                shellSource = "Wireless ADB",
                 adbReady = adbReady,
                 adbAuthorised = adbAuthorised,
                 adbFingerprint = fingerprint
