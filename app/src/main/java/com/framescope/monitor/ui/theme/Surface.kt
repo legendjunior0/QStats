@@ -15,10 +15,8 @@ import androidx.compose.ui.unit.dp
 /**
  * The surface tokens.
  *
- * Every panel is a flat fill with a hairline around it. A shadow would add a second edge to
- * every card, and on a screen this dense that reads as noise, while the hairline already says
- * "this is a separate thing". The colours are derived from the colour scheme so they follow
- * Material You when it is on.
+ * Panels use a near-opaque graphite fill, a quiet vertical sheen and a low-contrast hairline.
+ * The treatment gives the interface a soft glass finish without bright gradients or heavy shadows.
  */
 @Immutable
 data class SurfaceColors(
@@ -50,13 +48,13 @@ internal fun surfaceColors(scheme: ColorScheme) = SurfaceColors(
 
 val LocalSurfaceColors = compositionLocalOf {
     SurfaceColors(
-        fill = Color(0xFF08233D),
-        fillNested = Color(0xFF103B5C),
-        well = Color(0xFF031425),
-        hairline = Color(0xFF1D4D70),
-        hairlineStrong = Color(0xFF39789E),
-        backdropTop = Color(0xFF041B31),
-        backdropBottom = Color(0xFF08223B)
+        fill = Color(0xFF121518),
+        fillNested = Color(0xFF20262B),
+        well = Color(0xFF0B0D0F),
+        hairline = Color(0xFF30373D),
+        hairlineStrong = Color(0xFF56616A),
+        backdropTop = Color(0xFF0B0D10),
+        backdropBottom = Color(0xFF111518)
     )
 }
 
@@ -74,8 +72,8 @@ fun Modifier.hairlineSurface(
 ): Modifier = this
     .background(
         brush = Brush.verticalGradient(
-            colors = listOf(fill, fill.copy(alpha = 0.94f))
+            colors = listOf(fill.copy(alpha = 0.98f), fill.copy(alpha = 0.94f))
         ),
         shape = shape
     )
-    .border(width = 1.dp, color = hairline.copy(alpha = 0.88f), shape = shape)
+    .border(width = 1.dp, color = hairline.copy(alpha = 0.78f), shape = shape)
