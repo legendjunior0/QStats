@@ -452,7 +452,7 @@ private fun HudPreview(
                         values = history,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(46.dp),
+                            .height(60.dp),
                         color = HudGood,
                         target = threshold.toFloat(),
                         trackColor = MaterialTheme.status.track,
