@@ -874,7 +874,7 @@ private fun ThermalWarningCard(session: SessionRecord) {
         }
         return
     }
-    Panel(containerColor = Color(0xFF2B1A10)) {
+    Panel(containerColor = MaterialTheme.status.warnContainer) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -884,17 +884,17 @@ private fun ThermalWarningCard(session: SessionRecord) {
                 Text(
                     text = "SOC temperature too high",
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color(0xFFF97316)
+                    color = MaterialTheme.status.warn
                 )
                 Text(
                     text = "MAX ${fmt(peak, 1, "°C")}",
                     style = MonoInline,
-                    color = Color(0xFFF97316)
+                    color = MaterialTheme.status.warn
                 )
             }
             StatusPill(
                 text = "${thermalStatusLabel(level)} · ${session.throttledSeconds}s",
-                color = Color(0xFFF97316)
+                color = MaterialTheme.status.warn
             )
         }
     }
@@ -1058,7 +1058,7 @@ private fun FpsTemperatureCard(session: SessionRecord, threshold: Int) {
     val lines = listOf(
         TelemetrySeries("FPS", fps, MaterialTheme.colorScheme.onSurface, "fps",
             fpsBounds.first, fpsBounds.second),
-        TelemetrySeries("TEMP(°C)", temps, Color(0xFFF97316), "°C",
+        TelemetrySeries("TEMP(°C)", temps, MaterialTheme.status.warn, "°C",
             tempBounds.first, tempBounds.second)
     )
     Panel {
@@ -1291,7 +1291,7 @@ private fun FrameTimeCard(session: SessionRecord) {
         Text("Frame Time(ms)", style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(Space.sm))
-        SpikeChart(session.frameTimeSeries, Color(0xFF9BD5F1))
+        SpikeChart(session.frameTimeSeries, MaterialTheme.colorScheme.primary)
         TimeAxis(session.durationMs, session.frameTimeSeries.size)
     }
 }
@@ -1309,7 +1309,7 @@ private fun CpuUsageCard(session: SessionRecord) {
         )
     }
     val lines = listOf(
-        TelemetrySeries("Total", session.cpuSeries, Color(0xFF5CA8D8), "%", 0f, 100f)
+        TelemetrySeries("Total", session.cpuSeries, MaterialTheme.colorScheme.secondary, "%", 0f, 100f)
     ) + groups
     Panel {
         Text("CPU usage(%)", style = MaterialTheme.typography.titleSmall,
@@ -1346,7 +1346,7 @@ private fun CpuFrequencyCard(session: SessionRecord) {
         )
     }
     val lines = listOf(
-        TelemetrySeries("Fastest core", total, Color(0xFF5CA8D8), "MHz", 0f, ceiling)
+        TelemetrySeries("Fastest core", total, MaterialTheme.colorScheme.secondary, "MHz", 0f, ceiling)
     ) + groups
     Panel {
         Text("CPU frequency(MHz)", style = MaterialTheme.typography.titleSmall,
@@ -1372,8 +1372,8 @@ private fun PowerCapacityCard(session: SessionRecord) {
     val battery = session.batterySeries
     val ceiling = (power.maxOrNull() ?: 1f) * 1.15f
     val lines = listOf(
-        TelemetrySeries("Power(W)", power, Color(0xFF1B69A0), "W", 0f, ceiling),
-        TelemetrySeries("Capacity(%)", battery, Color(0xFFD4F7FB), "%", 0f, 100f)
+        TelemetrySeries("Power(W)", power, MaterialTheme.colorScheme.primary, "W", 0f, ceiling),
+        TelemetrySeries("Capacity(%)", battery, MaterialTheme.colorScheme.secondary, "%", 0f, 100f)
     )
     Panel {
         Text("Power(W) & Capacity %", style = MaterialTheme.typography.titleSmall,
@@ -1416,7 +1416,7 @@ private fun CpuTemperatureCard(session: SessionRecord) {
                 listOf(TelemetrySeries(
                     if (useHotspot) "SoC hotspot" else "CPU/SoC sensor",
                     temps,
-                    Color(0xFF78C5E8),
+                    MaterialTheme.colorScheme.secondary,
                     "°C",
                     bounds.first,
                     bounds.second
