@@ -46,6 +46,7 @@ import com.framescope.monitor.ui.screens.SessionDetailScreen
 import com.framescope.monitor.ui.screens.SessionsScreen
 import com.framescope.monitor.ui.screens.SettingsScreen
 import com.framescope.monitor.ui.screens.ToolsScreen
+import com.framescope.monitor.ui.theme.AppBackdrop
 import com.framescope.monitor.ui.theme.LocalSurfaceColors
 import com.framescope.monitor.ui.theme.Space
 import com.framescope.monitor.ui.theme.hairlineSurface
