@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -78,27 +80,87 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
-fun DashboardScreen(
+fun HomeScreen(
     container: AppContainer,
     onOpenSettings: () -> Unit,
+    onOpenFps: () -> Unit,
+    bottomPadding: Dp = 24.dp
+) {
+    val system by container.engine.system.collectAsState()
+    val status by container.hub.status.collectAsState()
+    val setupDone by container.settings.setupCompleted.flow.collectAsState()
+    val context = LocalContext.current
+    var crash by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { crash = CrashLog.last(context) }
+
+    val accessColor = if (status.state == AccessState.READY) {
+        MaterialTheme.status.good
+    } else {
+        MaterialTheme.status.warn
+    }
+
+    FrameScopeScreen(
+        title = "Home",
+        subtitle = "Device overview and live telemetry",
+        bottomPadding = bottomPadding,
+        actions = {
+            StatusPill(
+                text = when {
+                    status.commandVerified -> "Connected"
+                    !status.permissionGranted -> "Permission needed"
+                    !status.binderAvailable -> "Shizuku stopped"
+                    status.state == AccessState.UNAVAILABLE -> "Connection error"
+                    status.userServiceConnected -> "Verifying"
+                    else -> "Connecting"
+                },
+                color = accessColor,
+                modifier = Modifier.padding(end = Space.lg)
+            )
+        }
+    ) {
+        if (crash != null) item { CrashPanel(crash.orEmpty(), context) }
+
+        if (status.state != AccessState.READY) {
+            item {
+                AccessBanner(
+                    title = if (setupDone) "Privileged access unavailable" else "Complete setup for full telemetry",
+                    detail = status.detail.ifBlank {
+                        "Battery, memory and refresh rate remain available. Shizuku is needed for privileged CPU, GPU and frame readings."
+                    },
+                    onOpenSettings = onOpenSettings
+                )
+            }
+        }
+
+        item { SectionHeader("Device load") }
+        item { SystemPanel(system) }
+
+        item { SectionHeader("Device information") }
+        item { DevicePanel(system) }
+
+        item { HomeFpsShortcutPanel(onClick = onOpenFps) }
+    }
+}
+
+@Composable
+fun FpsScreen(
+    container: AppContainer,
+    onOpenSettings: () -> Unit,
+    onOpenOverlay: () -> Unit,
+    onOpenSessions: () -> Unit,
     bottomPadding: Dp = 24.dp,
-    onRequestScreenRecord: () -> Unit = {},
-    onOpenOverlay: () -> Unit = {}
+    onRequestScreenRecord: () -> Unit = {}
 ) {
     val fps by container.engine.fps.collectAsState()
-    val system by container.engine.system.collectAsState()
     val live by container.engine.live.collectAsState()
     val recording by container.engine.recording.collectAsState()
     val foreground by container.engine.foregroundApp.collectAsState()
     val status by container.hub.status.collectAsState()
     val diagnostic by container.engine.diagnostic.collectAsState()
     val liveSeries by container.engine.liveSeries.collectAsState()
-    val scope = rememberCoroutineScope()
     val layer by container.engine.measuredLayer.collectAsState()
     val threshold = container.settings.fpsThreshold.flow.collectAsState().value
     val context = LocalContext.current
-    var crash by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { crash = CrashLog.last(context) }
     val measuring by container.settings.measurementEnabled.flow.collectAsState()
     val overlayRunning by container.overlay.running.collectAsState()
     val setupDone by container.settings.setupCompleted.flow.collectAsState()
@@ -111,13 +173,17 @@ fun DashboardScreen(
     }
 
     FrameScopeScreen(
-        title = "Monitor",
-        subtitle = foreground?.let { "Monitoring $it" } ?: "Waiting for a foreground app",
+        title = "FPS",
+        subtitle = when {
+            !measuring -> "Measurement is paused"
+            foreground != null -> "Measuring $foreground"
+            else -> "Waiting for an app to come into the foreground"
+        },
         bottomPadding = bottomPadding,
         actions = {
             StatusPill(
                 text = when {
-                    status.commandVerified -> "Verified"
+                    status.commandVerified -> "Connected"
                     !status.permissionGranted -> "Permission needed"
                     !status.binderAvailable -> "Shizuku stopped"
                     status.state == AccessState.UNAVAILABLE -> "Connection error"
@@ -129,32 +195,23 @@ fun DashboardScreen(
             )
         }
     ) {
-        if (crash != null) {
-            item { CrashPanel(crash.orEmpty(), context) }
-        }
-
         if (status.state != AccessState.READY) {
-            // Shizuku only gates the readings that genuinely need a privileged shell.
-            // The native ones - battery, memory, refresh rate - keep working, so this
-            // is a note about what is missing rather than a blocker for everything.
             item {
                 AccessBanner(
                     title = if (setupDone) "Frame timing needs Shizuku" else "Privileged access needed",
                     detail = if (setupDone) {
                         status.detail.ifBlank {
-                            "Shizuku is not answering, so the frame rate and the CPU and GPU " +
-                                "readings are paused. Battery, memory and refresh rate keep working."
+                            "Shizuku is not answering, so FPS and CPU/GPU readings are paused. Battery, memory and refresh rate keep working."
                         }
                     } else {
                         status.detail.ifBlank {
-                            "Run the one-time setup to unlock the frame rate. Battery, memory " +
-                                "and refresh rate work without it."
+                            "Complete the one-time setup to unlock FPS measurement. Battery, memory and refresh rate work without it."
                         }
                     },
                     onOpenSettings = onOpenSettings
                 )
             }
-        } else if (!fps.valid && !diagnostic.isNullOrBlank()) {
+        } else if (measuring && !fps.valid && !diagnostic.isNullOrBlank()) {
             item {
                 AccessBanner(
                     title = "No frame data yet",
@@ -164,7 +221,15 @@ fun DashboardScreen(
             }
         }
 
-        // The reading comes first. Everything below it explains the reading.
+        // This remains the original explicit measurement master switch.
+        // Sampling is gated by AppSettings.measurementEnabled in MetricsEngine.
+        item {
+            MeasurementPanel(
+                measuring = measuring,
+                onToggle = { container.settings.measurementEnabled.value = !measuring }
+            )
+        }
+
         item {
             HeroPanel(
                 fps = if (measuring) fps else FpsState(),
@@ -173,31 +238,16 @@ fun DashboardScreen(
             )
         }
 
-        item {
-            MeasurementPanel(
-                measuring = measuring,
-                onToggle = { container.settings.measurementEnabled.value = !measuring }
-            )
-        }
-
         item { OverlayShortcutPanel(running = overlayRunning, onClick = onOpenOverlay) }
 
         if (foreground == BuildConfig.APPLICATION_ID) {
-            item {
-                SelfMeasureNotice()
-            }
+            item { SelfMeasureNotice() }
         }
 
-        item { SectionHeader("Device load") }
-
-        item { SystemPanel(system) }
-
         item { SectionHeader("Frame rate history") }
-
         item { HistoryPanel(fps = fps, series = liveSeries, layer = layer, threshold = threshold) }
 
-        item { SectionHeader("Session") }
-
+        item { SectionHeader("Current session") }
         item {
             SessionPanel(
                 recording = recording,
@@ -218,7 +268,10 @@ fun DashboardScreen(
                 onToggleRecording = {
                     if (recording) {
                         container.engine.stopRecordingManually()
-                        val stopIntent = android.content.Intent(context, com.framescope.monitor.recorder.ScreenRecorderService::class.java).apply {
+                        val stopIntent = android.content.Intent(
+                            context,
+                            com.framescope.monitor.recorder.ScreenRecorderService::class.java
+                        ).apply {
                             action = com.framescope.monitor.recorder.ScreenRecorderService.ACTION_STOP
                         }
                         context.startService(stopIntent)
@@ -229,17 +282,80 @@ fun DashboardScreen(
             )
         }
 
-        item { SectionHeader("Device") }
-
-        item { DevicePanel(system) }
+        item { SessionHistoryShortcutPanel(onClick = onOpenSessions) }
 
         if (probeReport.isNotBlank()) {
-            item { SectionHeader("Diagnostics") }
-
+            item { SectionHeader("Frame diagnostics") }
             item { ProbePanel(container = container) }
         }
-
         item { DiagnosticsRow(container = container) }
+    }
+}
+
+/** Compatibility entry point for existing screen snapshots and callers. */
+@Composable
+fun DashboardScreen(
+    container: AppContainer,
+    onOpenSettings: () -> Unit,
+    bottomPadding: Dp = 24.dp,
+    onRequestScreenRecord: () -> Unit = {},
+    onOpenOverlay: () -> Unit = {}
+) {
+    FpsScreen(
+        container = container,
+        onOpenSettings = onOpenSettings,
+        onOpenOverlay = onOpenOverlay,
+        onOpenSessions = {},
+        bottomPadding = bottomPadding,
+        onRequestScreenRecord = onRequestScreenRecord
+    )
+}
+
+@Composable
+private fun HomeFpsShortcutPanel(onClick: () -> Unit) {
+    Panel(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Speed,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(Modifier.weight(1f).padding(start = Space.md)) {
+                Text("FPS monitoring", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Open the FPS controls, live reading and recording history",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Text("OPEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun SessionHistoryShortcutPanel(onClick: () -> Unit) {
+    Panel(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Rounded.Timeline,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(Modifier.weight(1f).padding(start = Space.md)) {
+                Text("Past sessions", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Review recordings, compare runs, share or export a session",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            Text("OPEN", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
     }
 }
 
