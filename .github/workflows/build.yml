@@ -21,34 +21,25 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Show the environment
+      - name: Configure Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+      - name: Ensure required Android SDK packages exist
         run: |
-          java -version
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls "$ANDROID_HOME" || true
-          echo "--- platforms:"; ls "$ANDROID_HOME/platforms" || true
-          echo "--- build-tools:"; ls "$ANDROID_HOME/build-tools" || true
-          echo "--- sdkmanager:"; which sdkmanager || true
-      - name: Install the SDK packages the build needs
-        run: |
-          SDKMANAGER=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
-          if [ -z "$SDKMANAGER" ]; then SDKMANAGER=$(command -v sdkmanager || true); fi
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-            "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" || \
-              echo "sdkmanager ne packages install nahi kiye - preinstalled SDK par chalega"
+          missing=0
+          for package in "$ANDROID_HOME/platform-tools/adb" "$ANDROID_HOME/platforms/android-36/android.jar" "$ANDROID_HOME/build-tools/36.0.0/aapt"; do
+            [ -e "$package" ] || missing=1
+          done
+          if [ "$missing" -eq 1 ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | head -1)
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
           else
-            echo "sdkmanager nahi mila - runner ke preinstalled SDK par chalega"
+            echo "Android API 36 and Build Tools 36.0.0 already present; skipping SDK install."
           fi
       - name: Make Gradlew Executable
         run: chmod +x gradlew
-      - name: Run Unit Tests
-        continue-on-error: true
-        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
-      - name: Build Debug APK
-        run: |
-          ./gradlew assembleDebug --no-daemon --stacktrace || \
-            (echo "dobara try kar raha hoon" && sleep 20 && ./gradlew assembleDebug --no-daemon --stacktrace)
+      - name: Build APK and run unit tests
+        run: ./gradlew assembleDebug testDebugUnitTest --parallel --build-cache --stacktrace
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v5
         if: always()
