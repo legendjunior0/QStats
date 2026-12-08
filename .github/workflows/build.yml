@@ -1,9 +1,9 @@
 name: Build APK
 on:
   push:
-    branches: [ main, fix/fps-overlay ]
+    branches: [ main, fix/fps-overlay, ui/material-you-home-fps-tools-settings ]
   pull_request:
-    branches: [ main, fix/fps-overlay ]
+    branches: [ main, fix/fps-overlay, ui/material-you-home-fps-tools-settings ]
   workflow_dispatch:
 permissions:
   contents: write

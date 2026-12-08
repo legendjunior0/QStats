@@ -653,15 +653,15 @@ fun SettingsScreen(
             Panel(contentPadding = 0.dp) {
                 Column(Modifier.padding(horizontal = Space.lg, vertical = Space.md)) {
                     SegmentedOptions(
-                        options = listOf("AMOLED", "Light", "System"),
+                        options = listOf("Dark", "Light", "System"),
                         selected = when (themeMode.uppercase()) {
-                            "DARK" -> "AMOLED"
+                            "DARK" -> "Dark"
                             "LIGHT" -> "Light"
                             else -> "System"
                         },
                         onSelect = { picked ->
                             val mode = when (picked) {
-                                "AMOLED" -> ThemeMode.DARK
+                                "Dark" -> ThemeMode.DARK
                                 "Light" -> ThemeMode.LIGHT
                                 else -> ThemeMode.SYSTEM
                             }
@@ -672,7 +672,7 @@ fun SettingsScreen(
                 PanelDivider()
                 SettingRow(
                     title = "Material You colours",
-                    supporting = "Apply wallpaper colours in Light mode. AMOLED remains pure black.",
+                    supporting = "Use wallpaper-derived Material You colours in both Light and Dark modes.",
                     trailing = {
                         Switch(
                             checked = dynamicColor,

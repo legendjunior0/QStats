@@ -49,6 +49,13 @@ class UiSnapshotTest {
         )
         seed(container)
 
+        capture("00-home-dark", dark = true) {
+            com.framescope.monitor.ui.screens.HomeScreen(
+                container = container,
+                onOpenSettings = {},
+                onOpenFps = {}
+            )
+        }
         capture("01-monitor-dark", dark = true) {
             com.framescope.monitor.ui.screens.DashboardScreen(container = container, onOpenSettings = {})
         }
