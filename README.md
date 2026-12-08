@@ -13,11 +13,12 @@ Privileged access is temporary and is available only while Shizuku is running.
 
 | Area | What you get |
 |---|---|
-| **Monitor tab** | Live FPS gauge, frame time, frame-time history graph, CPU / GPU / temperature / battery / RAM / power tiles, live session stats |
-| **Overlay tab** | Floating overlay with 5 styles (Pill, Compact, Classic, Detailed, RTSS-style), selectable rows, opacity + scale sliders, graph height, drag to reposition, tap to collapse |
-| **Sessions tab** | Recorded sessions with avg / max / min FPS, 1% low, 5% low, smoothness score, jank count, peak temperature, per-second graph, CSV export and share |
-| **Tools tab** | Device info, screen test (colour patches + touch trail), top-process monitor, thermal sensor list, battery/power detail, shell console for running commands through Shizuku |
-| **Settings tab** | Shizuku connection status, permission request button, banking app protection, sampling interval, smoothness target, theme control |
+| **Home tab** | Live CPU, GPU, temperature, battery, RAM and power readings, with device details |
+| **FPS tab** | User-controlled live FPS measurement, frame time and jank, frame-rate history, recording controls and current-session statistics |
+| **Floating overlay** | 5 styles (Pill, Compact, Classic, Detailed, RTSS-style), selectable rows, opacity + scale sliders, graph height, drag to reposition, tap to collapse |
+| **Past sessions** | Recorded runs with average / max / min FPS, 1% low, 5% low, smoothness score, jank count, peak temperature, per-second graph, CSV export and share |
+| **Tools tab** | Device information, screen test (colour patches + touch trail), top-process monitor, thermal sensor list, battery/power detail, measurement diagnostics and Shizuku shell console |
+| **Settings tab** | Shizuku connection status, permission request, banking app protection, sampling interval, smoothness target, theme controls, backup/restore and About |
 | **Extras** | Quick settings tile, foreground app detection, auto-hide overlay inside banking apps, per-session CSV/JSON storage |
 
 Data sources: `dumpsys SurfaceFlinger --latency` (true presented-frame timestamps,
