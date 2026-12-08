@@ -1,6 +1,7 @@
 package com.framescope.monitor.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,7 @@ import com.framescope.monitor.ui.components.StatCell
 import com.framescope.monitor.ui.components.StatusPill
 import com.framescope.monitor.ui.components.fpsStateColor
 import com.framescope.monitor.ui.theme.Space
+import com.framescope.monitor.ui.theme.LocalSurfaceColors
 import com.framescope.monitor.ui.theme.status
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -203,7 +205,8 @@ private fun SessionCard(
             Modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .background(LocalSurfaceColors.current.well)
+                .border(1.dp, LocalSurfaceColors.current.hairline, MaterialTheme.shapes.small)
         ) {
             if (fpsPoints.size < 2) {
                 Box(

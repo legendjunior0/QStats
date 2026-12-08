@@ -1,4 +1,4 @@
-# FrameScope
+# QStats
 
 A Scene-style FPS meter for Android: live frame rate, frame time, jank and device
 telemetry on top of any app - plus session recording, a full stats breakdown and a
@@ -40,7 +40,7 @@ FrameScope uses the official Shizuku UserService API for privileged shell comman
 ## Setup
 
 1. Install and start [Shizuku](https://shizuku.rikka.app/) using its official guide for your device and Android version.
-2. Open FrameScope and grant Shizuku permission in **Settings** when prompted.
+2. Open QStats and grant Shizuku permission in **Settings** when prompted.
 3. Wait for the UserService connection and command verification to complete. A prior successful setup is remembered, but shell access is unavailable whenever Shizuku is stopped; start Shizuku again and FrameScope reconnects.
 
 ### Troubleshooting
@@ -67,7 +67,7 @@ checks stay green:
 
 ## Building
 
-Requirements: JDK 17, Android SDK with platform 35 and build-tools 35.0.0.
+Requirements: JDK 17, Android SDK with platform 36 and build-tools 36.0.0.
 
 ```bash
 export ANDROID_HOME=/path/to/android-sdk

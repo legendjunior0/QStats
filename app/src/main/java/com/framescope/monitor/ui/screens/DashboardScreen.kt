@@ -1,6 +1,7 @@
 package com.framescope.monitor.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -80,7 +82,8 @@ fun DashboardScreen(
     container: AppContainer,
     onOpenSettings: () -> Unit,
     bottomPadding: Dp = 24.dp,
-    onRequestScreenRecord: () -> Unit = {}
+    onRequestScreenRecord: () -> Unit = {},
+    onOpenOverlay: () -> Unit = {}
 ) {
     val fps by container.engine.fps.collectAsState()
     val system by container.engine.system.collectAsState()
@@ -97,6 +100,7 @@ fun DashboardScreen(
     var crash by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { crash = CrashLog.last(context) }
     val measuring by container.settings.measurementEnabled.flow.collectAsState()
+    val overlayRunning by container.overlay.running.collectAsState()
     val setupDone by container.settings.setupCompleted.flow.collectAsState()
     val probeReport by container.engine.probeReport.collectAsState()
 
@@ -176,6 +180,8 @@ fun DashboardScreen(
             )
         }
 
+        item { OverlayShortcutPanel(running = overlayRunning, onClick = onOpenOverlay) }
+
         if (foreground == BuildConfig.APPLICATION_ID) {
             item {
                 SelfMeasureNotice()
@@ -234,6 +240,41 @@ fun DashboardScreen(
         }
 
         item { DiagnosticsRow(container = container) }
+    }
+}
+
+@Composable
+private fun OverlayShortcutPanel(running: Boolean, onClick: () -> Unit) {
+    Panel(modifier = Modifier.clickable(onClick = onClick)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Layers,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(modifier = Modifier.weight(1f).padding(start = Space.md)) {
+                Text(
+                    text = "Floating overlay",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = if (running) "Active · customize its style and live metrics"
+                    else "Preview styles, choose metrics and position it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = "OPEN",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
     }
 }
 

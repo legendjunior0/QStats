@@ -251,3 +251,13 @@ wins, because it is exact.
 The diagnostics now carry the evidence: what the window manager answered, and the
 counters the device printed the last time it was asked. A wrong number can now be
 explained from the text and not from a guess.
+
+
+## UI architecture - AMOLED neumorphism
+
+- Dark mode uses a true-black canvas with near-black graphite panels. Raised surfaces use a restrained edge highlight; charts and terminal output use a recessed treatment.
+- Shared panel, divider, segmented-control, chip and setting-row primitives consume one surface token set so individual screens keep consistent surface geometry and spacing.
+- Primary navigation is Monitor, Sessions, Tools and Settings. Overlay configuration is a focused subpage opened from Monitor, with visible and system Back support. Session details remain a focused subpage.
+- Fresh installs default to AMOLED without dynamic wallpaper colours. Dynamic Material You colours apply only in Light mode.
+- A regression test covers appearance defaults. The UI snapshot test continues to render Monitor, Overlay, Settings, Tools, Sessions and Session detail.
+- CI installs Android SDK platform/build-tools 36, matching Gradle configuration.

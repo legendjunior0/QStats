@@ -49,12 +49,12 @@ fun FrameScopeScreen(
                     androidx.compose.foundation.layout.Column {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.headlineSmall
                         )
                         if (!subtitle.isNullOrBlank()) {
                             Text(
                                 text = subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

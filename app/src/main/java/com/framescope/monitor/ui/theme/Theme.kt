@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -61,9 +60,9 @@ private val DarkStatus = StatusColors(
     criticalContainer = Color(0xFF5C0F14),
     onCriticalContainer = Color(0xFFFFD9D9),
     idle = Color(0xFF8FA0B8),
-    track = Color(0xFF232C3A),
-    grid = Color(0xFF263140),
-    gridStrong = Color(0xFF3C4A5E)
+    track = Color(0xFF15181D),
+    grid = Color(0xFF15191F),
+    gridStrong = Color(0xFF282E37)
 )
 
 private val LightStatus = StatusColors(
@@ -123,22 +122,22 @@ private val DarkScheme = darkColorScheme(
     onError = Color(0xFF690005),
     errorContainer = Color(0xFF93000A),
     onErrorContainer = Color(0xFFFFDAD6),
-    background = Color(0xFF0A0E13),
-    onBackground = Color(0xFFE4EAF2),
-    surface = Color(0xFF0E131A),
-    onSurface = Color(0xFFE4EAF2),
-    surfaceVariant = Color(0xFF1B232E),
-    onSurfaceVariant = Color(0xFF98A6B8),
-    surfaceContainerLowest = Color(0xFF070A0E),
-    surfaceContainerLow = Color(0xFF11171F),
-    surfaceContainer = Color(0xFF151C25),
-    surfaceContainerHigh = Color(0xFF1B232E),
-    surfaceContainerHighest = Color(0xFF222B37),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF2F4F7),
+    surface = Color(0xFF08090B),
+    onSurface = Color(0xFFF0F2F5),
+    surfaceVariant = Color(0xFF101216),
+    onSurfaceVariant = Color(0xFF9AA1AB),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF060709),
+    surfaceContainer = Color(0xFF0B0D10),
+    surfaceContainerHigh = Color(0xFF111418),
+    surfaceContainerHighest = Color(0xFF181C21),
     surfaceTint = Color(0xFF56C8F0),
     inverseSurface = Color(0xFFE4EAF2),
     inverseOnSurface = Color(0xFF10151C),
-    outline = Color(0xFF38455A),
-    outlineVariant = Color(0xFF263140),
+    outline = Color(0xFF2B3038),
+    outlineVariant = Color(0xFF1C2026),
     scrim = Color(0xFF000000)
 )
 
@@ -159,22 +158,22 @@ private val LightScheme = lightColorScheme(
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFDAD6),
     onErrorContainer = Color(0xFF410002),
-    background = Color(0xFFF6F8FB),
+    background = Color(0xFFEEF0F4),
     onBackground = Color(0xFF10151C),
-    surface = Color(0xFFFFFFFF),
+    surface = Color(0xFFEEF0F4),
     onSurface = Color(0xFF10151C),
-    surfaceVariant = Color(0xFFE8EDF4),
+    surfaceVariant = Color(0xFFE4E7ED),
     onSurfaceVariant = Color(0xFF4A5666),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF3F6FA),
-    surfaceContainer = Color(0xFFEEF2F7),
-    surfaceContainerHigh = Color(0xFFE8EDF4),
-    surfaceContainerHighest = Color(0xFFE2E8F0),
+    surfaceContainerLowest = Color(0xFFDDE1E8),
+    surfaceContainerLow = Color(0xFFE9EBF0),
+    surfaceContainer = Color(0xFFE5E8EE),
+    surfaceContainerHigh = Color(0xFFDFE3EA),
+    surfaceContainerHighest = Color(0xFFD7DCE4),
     surfaceTint = Color(0xFF00678F),
     inverseSurface = Color(0xFF2B333D),
     inverseOnSurface = Color(0xFFEDF1F7),
-    outline = Color(0xFFC3CDDA),
-    outlineVariant = Color(0xFFDCE3EC),
+    outline = Color(0xFFC0C7D1),
+    outlineVariant = Color(0xFFD1D6DF),
     scrim = Color(0xFF000000)
 )
 
@@ -192,8 +191,8 @@ fun FrameScopeTheme(
     }
     val context = LocalContext.current
     val colors = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dynamicColor && !dark && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicLightColorScheme(context)
         dark -> DarkScheme
         else -> LightScheme
     }

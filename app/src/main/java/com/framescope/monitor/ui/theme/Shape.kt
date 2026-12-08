@@ -9,7 +9,7 @@ val FrameScopeShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 
@@ -27,5 +27,5 @@ object Space {
     val xxl: Dp = 32.dp
 
     /** Horizontal page gutter. */
-    val gutter: Dp = 16.dp
+    val gutter: Dp = 18.dp
 }

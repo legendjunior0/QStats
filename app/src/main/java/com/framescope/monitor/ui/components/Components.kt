@@ -78,17 +78,16 @@ import kotlin.math.sin
 /**
  * The base container of the app.
  *
- * Panels sit on [androidx.compose.material3.ColorScheme.surfaceContainer] and are separated from
- * the background by a hairline instead of a shadow: elevation in a data dense screen reads as
- * noise, a hairline reads as structure.
+ * Panels share a restrained raised edge and one surface fill. Dense telemetry remains legible,
+ * while charts and command output use a darker inset well.
  */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = LocalSurfaceColors.current.fill,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    borderColor: Color = LocalSurfaceColors.current.hairline,
     contentPadding: Dp = Space.lg,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -111,7 +110,7 @@ fun PanelDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
         modifier = modifier,
         thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant
+        color = LocalSurfaceColors.current.hairline
     )
 }
 
@@ -572,6 +571,7 @@ fun SettingRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
             .then(
                 if (onClick != null && enabled) {
                     Modifier.clickable { onClick() }
@@ -579,7 +579,7 @@ fun SettingRow(
                     Modifier
                 }
             )
-            .padding(horizontal = Space.lg, vertical = Space.md),
+            .padding(horizontal = Space.lg, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) {
@@ -623,21 +623,21 @@ fun SegmentedOptions(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(LocalSurfaceColors.current.fillNested)
+            .background(LocalSurfaceColors.current.well)
             .border(1.dp, LocalSurfaceColors.current.hairline, shape)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEach { option ->
             val isSelected = option.equals(selected, ignoreCase = true)
             val background by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    LocalSurfaceColors.current.fillNested
                 } else {
                     Color.Transparent
                 },
@@ -646,7 +646,7 @@ fun SegmentedOptions(
             )
             val content by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -658,13 +658,16 @@ fun SegmentedOptions(
                     .weight(1f)
                     .then(
                         if (isSelected) {
-                            Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(background)
+                            Modifier.hairlineSurface(
+                                shape = RoundedCornerShape(10.dp),
+                                fill = background,
+                                hairline = LocalSurfaceColors.current.hairline
+                            )
                         } else {
                             Modifier
                         }
                     )
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable { onSelect(option) }
                     .padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center
@@ -698,23 +701,23 @@ fun ChipRow(
             val isSelected = option in selected
             val background by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    LocalSurfaceColors.current.fillNested
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLowest
+                    LocalSurfaceColors.current.well
                 },
                 animationSpec = tween(160),
                 label = "chip"
             )
             val content by animateColorAsState(
                 targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
                 animationSpec = tween(160),
                 label = "chipContent"
             )
-            val shape = RoundedCornerShape(8.dp)
+            val shape = RoundedCornerShape(12.dp)
             Row(
                 modifier = Modifier
                     .clip(shape)
@@ -728,7 +731,7 @@ fun ChipRow(
                     .border(
                         1.dp,
                         if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.28f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
                         } else {
                             LocalSurfaceColors.current.hairline
                         },
@@ -769,8 +772,8 @@ fun TerminalBlock(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = LocalSurfaceColors.current.well,
+        border = BorderStroke(1.dp, LocalSurfaceColors.current.hairline)
     ) {
         Row(Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp)) {
             Text(

@@ -3,6 +3,8 @@ package com.framescope.monitor.core
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,6 +19,14 @@ class SetupPersistenceTest {
     fun clearPreferences() {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("framescope", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    @Test
+    fun freshInstallDefaultsToAmoledWithoutDynamicWallpaperColors() {
+        val settings = AppSettings(context)
+
+        assertEquals(ThemeMode.DARK.name, settings.themeMode.value)
+        assertFalse(settings.dynamicColor.value)
     }
 
     @Test

@@ -7,14 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 
-/**
- * The app background.
- *
- * One flat vertical gradient from the background colour to the next surface step down. There is
- * no colour wash, no blob and no drifting animation behind the content: on a measuring tool the
- * background has to stay still, because anything that moves reads as a live reading and there is
- * nothing live about the backdrop.
- */
 @Composable
 fun AppBackdrop(
     modifier: Modifier = Modifier,

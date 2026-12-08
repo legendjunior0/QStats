@@ -104,8 +104,8 @@ class AppSettings(context: Context) {
     val sampleIntervalMs = Pref(sp, "sample_interval", 400)
     val monitorWhileBackground = Pref(sp, "monitor_background", true)
 
-    val themeMode = Pref(sp, "theme_mode", ThemeMode.SYSTEM.name)
-    val dynamicColor = Pref(sp, "dynamic_color", true)
+    val themeMode = Pref(sp, "theme_mode", ThemeMode.DARK.name)
+    val dynamicColor = Pref(sp, "dynamic_color", false)
 
     fun protectedPackages(): Set<String> =
         protectedApps.value.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
