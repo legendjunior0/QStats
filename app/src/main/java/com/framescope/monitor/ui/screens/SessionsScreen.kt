@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timeline
@@ -63,7 +64,8 @@ private fun fmt(value: Float?, decimals: Int): String {
 fun SessionsScreen(
     container: AppContainer,
     onOpenSession: (SessionRecord) -> Unit = {},
-    bottomPadding: Dp = 24.dp
+    bottomPadding: Dp = 24.dp,
+    onBack: (() -> Unit)? = null
 ) {
     val sessions by container.store.sessions.collectAsState()
     val formatter = remember { SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()) }
@@ -78,14 +80,21 @@ fun SessionsScreen(
         } else {
             "${sessions.size} recorded ${if (sessions.size == 1) "run" else "runs"}"
         },
-        bottomPadding = bottomPadding
+        bottomPadding = bottomPadding,
+        actions = {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Rounded.ArrowBack, contentDescription = "Back")
+                }
+            }
+        }
     ) {
         if (sessions.isEmpty()) {
             item {
                 EmptyState(
                     icon = Icons.Rounded.Timeline,
                     title = "No sessions yet",
-                    message = "Record a run from the Monitor tab, then come back for the breakdown."
+                    message = "Record a run from the FPS tab, then come back for the breakdown."
                 )
             }
             return@FrameScopeScreen

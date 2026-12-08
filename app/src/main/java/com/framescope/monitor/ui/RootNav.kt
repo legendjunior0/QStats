@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,30 +35,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.framescope.monitor.AppContainer
 import com.framescope.monitor.core.SessionRecord
-import com.framescope.monitor.ui.screens.DashboardScreen
+import com.framescope.monitor.ui.screens.FpsScreen
+import com.framescope.monitor.ui.screens.HomeScreen
 import com.framescope.monitor.ui.screens.OverlayScreen
 import com.framescope.monitor.ui.screens.SessionDetailScreen
 import com.framescope.monitor.ui.screens.SessionsScreen
 import com.framescope.monitor.ui.screens.SettingsScreen
 import com.framescope.monitor.ui.screens.ToolsScreen
 import com.framescope.monitor.ui.theme.AppBackdrop
-import com.framescope.monitor.ui.theme.LocalSurfaceColors
 import com.framescope.monitor.ui.theme.Space
-import com.framescope.monitor.ui.theme.hairlineSurface
 
 enum class AppTab(val label: String, val icon: ImageVector) {
-    MONITOR("Monitor", Icons.Rounded.Speed),
-    SESSIONS("Sessions", Icons.Rounded.Timeline),
+    HOME("Home", Icons.Rounded.Home),
+    FPS("FPS", Icons.Rounded.Speed),
     TOOLS("Tools", Icons.Rounded.Terminal),
     SETTINGS("Settings", Icons.Rounded.Tune)
 }
 
-/** Four primary destinations; Overlay and session detail are focused subpages. */
+/** The four primary destinations; sessions and overlay settings remain focused subpages. */
 @Composable
 fun FrameScopeRoot(
     container: AppContainer,
@@ -66,12 +64,17 @@ fun FrameScopeRoot(
     onRequestOverlayPermission: () -> Unit,
     onRequestScreenRecord: () -> Unit = {}
 ) {
-    var tab by rememberSaveable { mutableStateOf(AppTab.MONITOR) }
+    var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var openSession by remember { mutableStateOf<SessionRecord?>(null) }
+    var sessionsOpen by rememberSaveable { mutableStateOf(false) }
     var overlayOpen by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = openSession != null || overlayOpen) {
-        if (openSession != null) openSession = null else overlayOpen = false
+    BackHandler(enabled = openSession != null || sessionsOpen || overlayOpen) {
+        when {
+            openSession != null -> openSession = null
+            sessionsOpen -> sessionsOpen = false
+            overlayOpen -> overlayOpen = false
+        }
     }
 
     val contentModifier = if (widthSizeClass == WindowWidthSizeClass.Compact) {
@@ -96,6 +99,12 @@ fun FrameScopeRoot(
                             onUpdateNote = { note -> container.store.updateNote(session.id, note) },
                             bottomPadding = Space.xl
                         )
+                        sessionsOpen -> SessionsScreen(
+                            container = container,
+                            onOpenSession = { openSession = it },
+                            onBack = { sessionsOpen = false },
+                            bottomPadding = Space.xl
+                        )
                         overlayOpen -> OverlayScreen(
                             container = container,
                             onRequestOverlayPermission = onRequestOverlayPermission,
@@ -116,14 +125,16 @@ fun FrameScopeRoot(
                                 onRequestScreenRecord = onRequestScreenRecord,
                                 bottomPadding = Space.xl,
                                 onOpenSettings = { tab = AppTab.SETTINGS },
+                                onOpenFps = { tab = AppTab.FPS },
                                 onOpenOverlay = { overlayOpen = true },
+                                onOpenSessions = { sessionsOpen = true },
                                 onOpenSession = { openSession = it }
                             )
                         }
                     }
                 }
             }
-            if (openSession == null && !overlayOpen) {
+            if (openSession == null && !sessionsOpen && !overlayOpen) {
                 FrameScopeNavigationBar(tab = tab, onSelect = { tab = it })
             }
         }
@@ -136,15 +147,12 @@ private fun FrameScopeNavigationBar(
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalSurfaceColors.current
-    val shape = RoundedCornerShape(24.dp)
     NavigationBar(
         modifier = modifier
             .padding(horizontal = Space.md, vertical = Space.sm)
-            .hairlineSurface(shape = shape, fill = colors.fill, hairline = colors.hairline)
-            .clip(shape),
-        containerColor = Color.Transparent,
-        tonalElevation = 0.dp
+            .clip(RoundedCornerShape(28.dp)),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp
     ) {
         AppTab.entries.forEach { entry ->
             NavigationBarItem(
@@ -153,9 +161,9 @@ private fun FrameScopeNavigationBar(
                 icon = { Icon(entry.icon, contentDescription = null) },
                 label = { Text(entry.label) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    indicatorColor = colors.fillNested,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -171,20 +179,24 @@ private fun TabContent(
     onRequestScreenRecord: () -> Unit,
     bottomPadding: androidx.compose.ui.unit.Dp,
     onOpenSettings: () -> Unit,
+    onOpenFps: () -> Unit,
     onOpenOverlay: () -> Unit,
+    onOpenSessions: () -> Unit,
     onOpenSession: (SessionRecord) -> Unit
 ) {
     when (tab) {
-        AppTab.MONITOR -> DashboardScreen(
+        AppTab.HOME -> HomeScreen(
+            container = container,
+            onOpenSettings = onOpenSettings,
+            onOpenFps = onOpenFps,
+            bottomPadding = bottomPadding
+        )
+        AppTab.FPS -> FpsScreen(
             container = container,
             onOpenSettings = onOpenSettings,
             onOpenOverlay = onOpenOverlay,
-            bottomPadding = bottomPadding,
-            onRequestScreenRecord = onRequestScreenRecord
-        )
-        AppTab.SESSIONS -> SessionsScreen(
-            container = container,
-            onOpenSession = onOpenSession,
+            onOpenSessions = onOpenSessions,
+            onRequestScreenRecord = onRequestScreenRecord,
             bottomPadding = bottomPadding
         )
         AppTab.TOOLS -> ToolsScreen(container = container, bottomPadding = bottomPadding)
