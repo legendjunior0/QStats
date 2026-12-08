@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,11 +21,11 @@ class SetupPersistenceTest {
     }
 
     @Test
-    fun freshInstallDefaultsToAmoledWithoutDynamicWallpaperColors() {
+    fun freshInstallDefaultsToMaterialYouSystemColors() {
         val settings = AppSettings(context)
 
-        assertEquals(ThemeMode.DARK.name, settings.themeMode.value)
-        assertFalse(settings.dynamicColor.value)
+        assertEquals(ThemeMode.SYSTEM.name, settings.themeMode.value)
+        assertTrue(settings.dynamicColor.value)
     }
 
     @Test
