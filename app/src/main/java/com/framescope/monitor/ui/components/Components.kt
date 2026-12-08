@@ -91,16 +91,16 @@ fun Panel(
     contentPadding: Dp = Space.lg,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Box(
-        modifier = modifier.hairlineSurface(
-            shape = shape,
-            fill = containerColor,
-            hairline = borderColor
-        )
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        tonalElevation = 1.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, borderColor)
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            Column(Modifier.padding(contentPadding), content = content)
-        }
+        Column(Modifier.padding(contentPadding), content = content)
     }
 }
 
@@ -110,7 +110,7 @@ fun PanelDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(
         modifier = modifier,
         thickness = 1.dp,
-        color = LocalSurfaceColors.current.hairline
+        color = MaterialTheme.colorScheme.outlineVariant
     )
 }
 
