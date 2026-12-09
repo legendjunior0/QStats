@@ -551,14 +551,13 @@ fn key_to_char(code: u32) -> Option<char> {
     })
 }
 
-fn system_command(program: &str, args: &[&str]) -> bool {
-    Command::new(program)
+fn system_command(program: &str, args: &[&str]) {
+    let _ = Command::new(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()
-        .is_ok()
+        .spawn();
 }
 
 fn playerctl(action: &str) {
