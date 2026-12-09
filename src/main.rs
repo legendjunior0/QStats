@@ -247,7 +247,7 @@ impl App {
                 }
             }
             View::Media => {
-                if y >= 282.0 && y < 336.0 {
+                if (282.0..336.0).contains(&y) {
                     let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
                     let col = ((x - card_x - 24.0) / 180.0).floor() as i32;
                     match col {
@@ -459,7 +459,7 @@ fn scan_applications() -> Vec<AppEntry> {
     for dir in dirs {
         scan_directory(&dir, &mut apps);
     }
-    apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    apps.sort_by_key(|a| a.name.to_lowercase());
     apps.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
     apps
 }
@@ -561,15 +561,15 @@ fn system_command(program: &str, args: &[&str]) {
 }
 
 fn playerctl(action: &str) {
-    let _ = system_command("playerctl", &[action]);
+    system_command("playerctl", &[action]);
 }
 
 fn switch_workspace(number: i32) {
     let value = number.to_string();
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
-        let _ = system_command("hyprctl", &["dispatch", "workspace", &value]);
+        system_command("hyprctl", &["dispatch", "workspace", &value]);
     } else if std::env::var_os("SWAYSOCK").is_some() {
-        let _ = system_command("swaymsg", &["workspace", &format!("number {number}")]);
+        system_command("swaymsg", &["workspace", &format!("number {number}")]);
     }
 }
 
@@ -595,6 +595,7 @@ fn save_reduced_motion(enabled: bool) {
     let _ = fs::write(path, contents);
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_ui(
     pixels: &mut [u8],
     width: u32,
@@ -628,7 +629,7 @@ fn draw_ui(
         return;
     }
 
-    let card_w = w.min(760).max(340) - 24;
+    let card_w = w.clamp(340, 760) - 24;
     let card_x = (w - card_w) / 2;
     let card_y = 58;
     let card_h = (h - 76).max(420);
