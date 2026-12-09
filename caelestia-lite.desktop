@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Caelestia Lite
+Comment=Low-overhead native Wayland desktop shell
+Exec=caelestia-lite
+Terminal=false
+Categories=Utility;System;
+StartupNotify=false

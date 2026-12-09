@@ -1,51 +1,73 @@
 # Caelestia Lite
 
-Caelestia Lite is a ground-up, low-overhead Wayland shell inspired by the visual direction and feature set of [Caelestia Shell](https://github.com/caelestia-dots/shell). It is a native Rust client, not a Qt/Quickshell port.
+Caelestia Lite is a ground-up, low-overhead Wayland desktop shell inspired by the feature set and visual direction of Caelestia Shell (https://github.com/caelestia-dots/shell). It is a native Rust client, not a Qt/Quickshell port.
 
-## Current implementation
+## Implemented
 
-- Native Wayland client using `wayland-client` and `wlr-layer-shell`.
-- Top panel rendered into Wayland shared-memory buffers.
-- Event-driven rendering: no idle frame loop, no animation timer, no compositor polling.
-- Application index built once from XDG `.desktop` entries; launcher supports typing, selection, and direct process launch.
-- Workspace switching for Hyprland and Sway.
-- Media transport via `playerctl`.
-- Quick actions for Wi-Fi, Bluetooth and audio via `nmcli`, `bluetoothctl`, and `pactl`.
-- Notification history/clear actions for Dunst.
-- Basic persisted reduced-motion preference.
+- Native Wayland client using wayland-client and wlr-layer-shell-unstable-v1.
+- Top panel rendered into ARGB Wayland shared-memory buffers.
+- Event-driven rendering: no idle frame loop, animation timer, or compositor polling.
+- Application launcher with a one-time XDG .desktop index, live name filtering, selection, and launching.
+- Workspace drawer and switching for Hyprland and Sway.
+- Media transport through playerctl.
+- Wi-Fi, Bluetooth, volume, and mute actions through nmcli, bluetoothctl, and pactl.
+- Dunst notification-history restore and clear-all actions.
+- Low-overhead profile view documenting the active rendering and feature constraints.
 
-## Design constraints
+## Performance design
 
 - No Qt 6, Quickshell, QML, GTK, Electron, or embedded web runtime.
-- No required OpenGL ES, OpenGL, or Vulkan renderer. The first backend is CPU-rendered ARGB shared memory, so it does not assume unsupported acceleration on legacy Radeon hardware.
-- No idle polling or continuous redraw; redraws happen on compositor configure/input/buffer-release events.
-- No process-per-widget architecture. System commands are spawned only after a user action.
-- Application discovery runs once at startup; the launcher filters the in-memory index.
-- Animation, blur, shadows and expensive transparency are intentionally excluded from the low-end profile.
+- No required OpenGL ES, OpenGL, or Vulkan renderer. The first backend is CPU-rendered ARGB shared memory and does not assume GPU acceleration on legacy Radeon hardware.
+- No continuous redraw. Frames are rendered on compositor configure, input, and buffer-release events.
+- No process-per-widget architecture. System commands launch only after a user action.
+- Application discovery runs once at startup; launcher filtering uses the in-memory index.
+- Blur, shadows, animated transitions, and expensive transparency are intentionally excluded.
+- Shared-memory buffers are reused and bounded.
 
-## Build
+This is a usable first shell implementation, but it is not yet full Caelestia feature parity. Native D-Bus notification ownership, media metadata/artwork, multi-monitor output management, OSDs, dashboard/overview, configurable widgets, and shell IPC remain planned.
 
-Required: Rust stable, a Wayland compositor with `wlr-layer-shell-unstable-v1`, and Wayland development/runtime support.
+## Requirements
 
-```sh
-cargo build --release
-cargo test
-cargo run --release
-```
+- Rust stable and Cargo.
+- A Wayland compositor exposing wlr-layer-shell-unstable-v1 (for example, Hyprland or Sway).
+- Wayland client development/runtime libraries supplied by the distribution.
 
-Optional system integrations: `playerctl`, `nmcli`, `bluetoothctl`, `pactl`, and `dunstctl`. They are invoked only when their corresponding controls are clicked.
+Optional integrations: playerctl, nmcli, bluetoothctl, pactl, and dunstctl. Missing optional tools only disable their corresponding action.
 
-## Controls
+## Install
 
-- Click **Apps**, type to filter, use Up/Down and Enter to launch, Escape to close.
-- Click **Spaces** to switch Hyprland/Sway workspaces.
-- **Media**, **Quick**, **Alerts**, and **Settings** open their respective control drawers.
-- The shell does not replace a display manager, compositor, lock screen, notification daemon, or audio/network service.
+    git clone --branch caelestia-lite-wayland https://github.com/legendjunior0/QStats.git
+    cd QStats
+    ./install.sh
 
-## Roadmap
+The installer builds the optimized release binary and installs it under ~/.local/bin, together with an optional user service and desktop entry. It does not enable or start anything automatically.
 
-This is the first functional shell slice, not feature parity with Caelestia yet. Still planned: native D-Bus notification ownership, media metadata/artwork, output-aware multi-monitor surfaces, widget/IPC API, richer settings and workspace state, OSDs, dashboard/overview, and automated performance instrumentation.
+### Start with the compositor
 
-## License and upstream
+For Hyprland, add this to your config:
 
-The original Caelestia Shell is GPL-3.0. This branch currently contains a clean-room implementation and feature references, not copied upstream source. Future upstream-derived code must retain its GPL-3.0 notices and be marked as modified.
+    exec-once = caelestia-lite
+
+For Sway, add:
+
+    exec_always --no-startup-id caelestia-lite
+
+Alternatively, when the compositor exports WAYLAND_DISPLAY into the systemd user environment:
+
+    systemctl --user daemon-reload
+    systemctl --user enable --now caelestia-lite.service
+
+Click Apps to open the launcher. Type to filter, use Up/Down and Enter to launch, and Escape to close. The panel buttons open Spaces, Media, Quick settings, Alerts, and Settings.
+
+## Build and verify
+
+    cargo fmt --all
+    cargo test
+    cargo build --release
+    cargo clippy --all-targets -- -D warnings
+
+GitHub Actions runs the same checks on pushes and pull requests to caelestia-lite-wayland.
+
+## Upstream and license
+
+The original Caelestia Shell is GPL-3.0. This branch currently contains a clean-room implementation and feature references, not copied upstream source. Any upstream-derived code added later must retain its GPL-3.0 notices and be clearly marked as modified.
