@@ -586,6 +586,7 @@ fn switch_workspace(number: i32) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_ui(
     pixels: &mut [u8],
     width: u32,
@@ -731,6 +732,7 @@ fn clip(value: &str, limit: usize) -> String {
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn button(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, label: &str, active: bool) {
     rounded_rect(
         pixels, width, height, x, y, w, h,
@@ -746,6 +748,7 @@ fn drawer_geometry(width: u32) -> (i32, i32) {
     ((screen_width - card_width) / 2, card_width)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn fill_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, color: u32) {
     let x0 = x.max(0).min(width as i32) as u32;
     let y0 = y.max(0).min(height as i32) as u32;
@@ -755,12 +758,13 @@ fn fill_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32,
     for py in y0..y1 {
         let start = ((py * width + x0) * 4) as usize;
         let end = ((py * width + x1) * 4) as usize;
-        for pixel in pixels[start..end].chunks_exact_mut(4) {
+        for pixel in pixels[start..end].as_chunks_mut::<4>().0 {
             pixel.copy_from_slice(&bytes);
         }
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn rounded_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, color: u32, radius: i32) {
     if w <= 0 || h <= 0 {
         return;
@@ -786,6 +790,7 @@ fn rounded_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn text(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, value: &str, color: u32, scale: i32) {
     let mut cursor = x;
     for character in value.chars() {
@@ -893,10 +898,10 @@ impl Dispatch<wl_seat::WlSeat, ()> for App {
 
 impl Dispatch<wl_keyboard::WlKeyboard, ()> for App {
     fn event(state: &mut Self, _: &wl_keyboard::WlKeyboard, event: wl_keyboard::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
-        if let wl_keyboard::Event::Key { key, state: key_state, .. } = event {
-            if matches!(key_state, WEnum::Value(wl_keyboard::KeyState::Pressed)) {
-                state.on_key(key, qh);
-            }
+        if let wl_keyboard::Event::Key { key, state: key_state, .. } = event
+            && matches!(key_state, WEnum::Value(wl_keyboard::KeyState::Pressed))
+        {
+            state.on_key(key, qh);
         }
     }
 }
