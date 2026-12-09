@@ -85,7 +85,6 @@ struct App {
     apps: Vec<AppEntry>,
     query: String,
     selected: usize,
-    reduced_motion: bool,
     status: String,
 }
 
@@ -225,9 +224,13 @@ impl App {
 
         match self.view {
             View::Launcher => {
-                let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
+                let (card_x, card_width) = drawer_geometry(self.width);
+                let card_x = card_x as f64;
                 if y >= 194.0 && x >= card_x + 24.0 {
-                    let col = if x < card_x + 380.0 { 0 } else { 1 };
+                    let relative_x = x - (card_x + 24.0);
+                    let column_width = ((card_width - 60) / 2) as f64;
+                    let stride = column_width + 12.0;
+                    let col = if relative_x < column_width { 0 } else if relative_x >= stride && relative_x < stride + column_width { 1 } else { return };
                     let row = ((y - 194.0) / 54.0).floor() as usize;
                     let index = row * 2 + col;
                     self.selected = index.min(11);
@@ -235,12 +238,15 @@ impl App {
                 }
             }
             View::Workspaces => {
-                if y >= 132.0 {
-                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
-                    let col = ((x - card_x - 24.0) / 220.0).floor() as i32;
-                    let row = ((y - 132.0) / 94.0).floor() as i32;
+                let (card_x, _) = drawer_geometry(self.width);
+                let card_x = card_x as f64;
+                if y >= 170.0 && x >= card_x + 24.0 {
+                    let col = ((x - card_x - 24.0) / 224.0).floor() as i32;
+                    let row = ((y - 170.0) / 98.0).floor() as i32;
+                    let in_tile_x = (x - card_x - 24.0) % 224.0 < 208.0;
+                    let in_tile_y = (y - 170.0) % 98.0 < 78.0;
                     let workspace = row * 3 + col + 1;
-                    if (1..=6).contains(&workspace) {
+                    if in_tile_x && in_tile_y && (1..=6).contains(&workspace) {
                         switch_workspace(workspace);
                         self.set_view(View::Panel, qh);
                     }
@@ -248,21 +254,25 @@ impl App {
             }
             View::Media => {
                 if (282.0..336.0).contains(&y) {
-                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
-                    let col = ((x - card_x - 24.0) / 180.0).floor() as i32;
-                    match col {
+                    let (card_x, _) = drawer_geometry(self.width);
+                    let card_x = card_x as f64;
+                    let relative_x = x - card_x - 24.0;
+                    let col = (relative_x / 182.0).floor() as i32;
+                    if relative_x >= 0.0 && (relative_x % 182.0) < 168.0 { match col {
                         0 => playerctl("previous"),
                         1 => playerctl("play-pause"),
                         2 => playerctl("next"),
                         _ => {}
-                    }
+                    }}
                 }
             }
             View::QuickSettings => {
                 if y >= 132.0 {
-                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
-                    let col = ((x - card_x - 24.0) / 220.0).floor() as i32;
-                    let row = ((y - 132.0) / 92.0).floor() as i32;
+                    let (card_x, _) = drawer_geometry(self.width);
+                    let card_x = card_x as f64;
+                    let relative_x = x - card_x - 24.0;
+                    let col = (relative_x / 224.0).floor() as i32;
+                    let row = ((y - 170.0) / 92.0).floor() as i32;
                     match (row, col) {
                         (0, 0) => system_command("nmcli", &["radio", "wifi", "on"]),
                         (0, 1) => system_command("nmcli", &["radio", "wifi", "off"]),
@@ -279,8 +289,8 @@ impl App {
             View::Notifications => {
                 if y >= 140.0 {
                     let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
-                    if x < card_x + 380.0 {
-                        system_command("dunstctl", &["history"]);
+                    if x < card_x + 240.0 {
+                        system_command("dunstctl", &["history-pop"]);
                     } else {
                         system_command("dunstctl", &["close-all"]);
                     }
@@ -370,7 +380,6 @@ impl App {
             &self.apps,
             &self.query,
             self.selected,
-            self.reduced_motion,
             &self.status,
         );
         slot.busy = true;
@@ -573,29 +582,6 @@ fn switch_workspace(number: i32) {
     }
 }
 
-fn config_path() -> Option<PathBuf> {
-    std::env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
-        .map(|base| base.join("caelestia-lite/config.toml"))
-}
-
-fn load_reduced_motion() -> bool {
-    config_path()
-        .and_then(|path| fs::read_to_string(path).ok())
-        .is_some_and(|text| text.lines().any(|line| line.trim() == "reduced_motion = true"))
-}
-
-fn save_reduced_motion(enabled: bool) {
-    let Some(path) = config_path() else { return };
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    let contents = format!("# Caelestia Lite preferences\nreduced_motion = {enabled}\n");
-    let _ = fs::write(path, contents);
-}
-
-#[allow(clippy::too_many_arguments)]
 fn draw_ui(
     pixels: &mut [u8],
     width: u32,
@@ -604,7 +590,6 @@ fn draw_ui(
     apps: &[AppEntry],
     query: &str,
     selected: usize,
-    reduced_motion: bool,
     status: &str,
 ) {
     pixels.fill(0);
@@ -629,8 +614,7 @@ fn draw_ui(
         return;
     }
 
-    let card_w = w.clamp(340, 760) - 24;
-    let card_x = (w - card_w) / 2;
+    let (card_x, card_w) = drawer_geometry(width);
     let card_y = 58;
     let card_h = (h - 76).max(420);
     rounded_rect(pixels, width, height, card_x, card_y, card_w, card_h, 0xFF171E2B, 12);
@@ -719,13 +703,12 @@ fn draw_ui(
             text(pixels, width, height, card_x + 28, card_y + 300, "Native notification-center and D-Bus ownership are a separate module.", 0xFF91A0B8, 1);
         }
         View::Settings => {
-            text(pixels, width, height, card_x + 28, card_y + 124, "PERFORMANCE", 0xFF9CBFFF, 1);
-            button(
-                pixels, width, height, card_x + 24, card_y + 154, 320, 66,
-                if reduced_motion { "Reduced motion: ON" } else { "Reduced motion: OFF" },
-                reduced_motion,
-            );
-            text(pixels, width, height, card_x + 28, card_y + 250, "Preferences are stored in ~/.config/caelestia-lite/config.toml", 0xFFB3BDCC, 1);
+            text(pixels, width, height, card_x + 28, card_y + 124, "LOW-OVERHEAD PROFILE", 0xFF9CBFFF, 1);
+            text(pixels, width, height, card_x + 28, card_y + 164, "MOTION: STATIC  /  NO ANIMATION TIMER", 0xFFEAF0FA, 1);
+            text(pixels, width, height, card_x + 28, card_y + 202, "RENDERER: CPU ARGB SHARED MEMORY", 0xFFEAF0FA, 1);
+            text(pixels, width, height, card_x + 28, card_y + 240, "APP INDEX: SCANNED ONCE AT STARTUP", 0xFFEAF0FA, 1);
+            text(pixels, width, height, card_x + 28, card_y + 278, "EFFECTS: NO BLUR  /  NO SHADOWS", 0xFFEAF0FA, 1);
+            text(pixels, width, height, card_x + 28, card_y + 340, "Compositor integration: wlr-layer-shell", 0xFFB3BDCC, 1);
         }
         View::Panel => {}
     }
@@ -753,15 +736,23 @@ fn button(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h:
     text(pixels, width, height, x + ((w - text_width) / 2).max(7), y + (h - 16) / 2, label, 0xFFEAF0FA, 1);
 }
 
+fn drawer_geometry(width: u32) -> (i32, i32) {
+    let screen_width = width as i32;
+    let card_width = (screen_width - 24).clamp(280, 736).min(screen_width);
+    ((screen_width - card_width) / 2, card_width)
+}
+
 fn fill_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, color: u32) {
     let x0 = x.max(0).min(width as i32) as u32;
     let y0 = y.max(0).min(height as i32) as u32;
     let x1 = (x + w).max(0).min(width as i32) as u32;
     let y1 = (y + h).max(0).min(height as i32) as u32;
+    let bytes = color.to_le_bytes();
     for py in y0..y1 {
-        for px in x0..x1 {
-            let offset = ((py * width + px) * 4) as usize;
-            pixels[offset..offset + 4].copy_from_slice(&color.to_le_bytes());
+        let start = ((py * width + x0) * 4) as usize;
+        let end = ((py * width + x1) * 4) as usize;
+        for pixel in pixels[start..end].chunks_exact_mut(4) {
+            pixel.copy_from_slice(&bytes);
         }
     }
 }
@@ -778,7 +769,14 @@ fn rounded_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i
             let dx = (px - cx).abs();
             let dy = (py - cy).abs();
             if (dx * dx + dy * dy) <= r * r || (px >= r && px < w - r) || (py >= r && py < h - r) {
-                fill_rect(pixels, width, height, x + px, y + py, 1, 1, color);
+                let target_x = x + px;
+                let target_y = y + py;
+                if target_x >= 0 && target_y >= 0
+                    && target_x < width as i32 && target_y < height as i32
+                {
+                    let offset = ((target_y as u32 * width + target_x as u32) * 4) as usize;
+                    pixels[offset..offset + 4].copy_from_slice(&color.to_le_bytes());
+                }
             }
         }
     }
