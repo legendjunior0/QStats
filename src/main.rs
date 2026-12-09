@@ -283,7 +283,7 @@ impl App {
                     return;
                 }
 
-                if y >= 170.0 && y < 346.0 && x >= card_x + 24.0 {
+                if (170.0..346.0).contains(&y) && x >= card_x + 24.0 {
                     let col = ((relative_x) / 224.0).floor() as i32;
                     let row = ((y - 170.0) / 98.0).floor() as i32;
                     let in_tile_x = relative_x >= 0.0 && relative_x % 224.0 < 208.0;
@@ -615,6 +615,7 @@ fn playerctl(action: &str) {
     system_command("playerctl", &[action]);
 }
 
+#[allow(clippy::collapsible_if)]
 fn scan_open_windows() -> Vec<WindowEntry> {
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         if let Ok(output) = Command::new("hyprctl").args(["clients", "-j"]).output() {
@@ -658,6 +659,7 @@ fn scan_open_windows() -> Vec<WindowEntry> {
     Vec::new()
 }
 
+#[allow(clippy::collapsible_if)]
 fn collect_sway_windows(
     node: &serde_json::Value,
     inherited_workspace: &str,
