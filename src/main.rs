@@ -616,19 +616,6 @@ fn playerctl(action: &str) {
 }
 
 #[derive(Debug, Clone)]
-enum WindowTarget {
-    Hyprland(String),
-    Sway(i64),
-}
-
-#[derive(Debug, Clone)]
-struct WindowEntry {
-    title: String,
-    app_id: String,
-    workspace: String,
-    target: WindowTarget,
-}
-
 fn scan_open_windows() -> Vec<WindowEntry> {
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         if let Ok(output) = Command::new("hyprctl").args(["clients", "-j"]).output() {
@@ -1109,5 +1096,30 @@ mod tests {
     fn drawer_is_centered_and_bounded() {
         assert_eq!(drawer_geometry(1920), (592, 736));
         assert_eq!(drawer_geometry(640), (12, 616));
+    }
+
+    #[test]
+    fn sway_window_tree_keeps_workspace_and_focus_target() {
+        let tree = serde_json::json!({
+            "type": "root",
+            "nodes": [{
+                "type": "workspace",
+                "name": "3",
+                "nodes": [{
+                    "type": "con",
+                    "id": 42,
+                    "pid": 1234,
+                    "app_id": "firefox",
+                    "name": "Research tab"
+                }]
+            }]
+        });
+        let mut windows = Vec::new();
+        collect_sway_windows(&tree, "Sway", &mut windows);
+
+        assert_eq!(windows.len(), 1);
+        assert_eq!(windows[0].workspace, "3");
+        assert_eq!(windows[0].app_id, "firefox");
+        assert!(matches!(windows[0].target, WindowTarget::Sway(42)));
     }
 }
