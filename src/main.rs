@@ -226,12 +226,19 @@ impl App {
             View::Launcher => {
                 let (card_x, card_width) = drawer_geometry(self.width);
                 let card_x = card_x as f64;
-                if y >= 194.0 && x >= card_x + 24.0 {
-                    let relative_x = x - (card_x + 24.0);
-                    let column_width = ((card_width - 60) / 2) as f64;
-                    let stride = column_width + 12.0;
-                    let col = if relative_x < column_width { 0 } else if relative_x >= stride && relative_x < stride + column_width { 1 } else { return };
-                    let row = ((y - 194.0) / 54.0).floor() as usize;
+                let relative_x = x - (card_x + 24.0);
+                let relative_y = y - 194.0;
+                let column_width = ((card_width - 60) / 2) as f64;
+                let stride = column_width + 12.0;
+                let col = if relative_x >= 0.0 && relative_x < column_width {
+                    Some(0)
+                } else if relative_x >= stride && relative_x < stride + column_width {
+                    Some(1)
+                } else {
+                    None
+                };
+                if let Some(col) = col.filter(|_| relative_y >= 0.0 && relative_y % 54.0 < 44.0) {
+                    let row = (relative_y / 54.0).floor() as usize;
                     let index = row * 2 + col;
                     self.selected = index.min(11);
                     self.launch_selected(qh);
@@ -267,12 +274,16 @@ impl App {
                 }
             }
             View::QuickSettings => {
-                if y >= 132.0 {
-                    let (card_x, _) = drawer_geometry(self.width);
-                    let card_x = card_x as f64;
-                    let relative_x = x - card_x - 24.0;
+                let (card_x, _) = drawer_geometry(self.width);
+                let card_x = card_x as f64;
+                let relative_x = x - card_x - 24.0;
+                let relative_y = y - 170.0;
+                if relative_x >= 0.0 && relative_y >= 0.0
+                    && relative_x % 224.0 < 208.0
+                    && relative_y % 92.0 < 68.0
+                {
                     let col = (relative_x / 224.0).floor() as i32;
-                    let row = ((y - 170.0) / 92.0).floor() as i32;
+                    let row = (relative_y / 92.0).floor() as i32;
                     match (row, col) {
                         (0, 0) => system_command("nmcli", &["radio", "wifi", "on"]),
                         (0, 1) => system_command("nmcli", &["radio", "wifi", "off"]),
@@ -280,35 +291,29 @@ impl App {
                         (1, 1) => system_command("bluetoothctl", &["power", "off"]),
                         (2, 0) => system_command("pactl", &["set-sink-volume", "@DEFAULT_SINK@", "-5%"]),
                         (2, 1) => system_command("pactl", &["set-sink-mute", "@DEFAULT_SINK@", "toggle"]),
-                        _ => {}
+                        _ => return,
                     }
-                    self.status = "Command sent; availability depends on installed system tools".into();
+                    self.status = "Action sent; verify the network/audio service state".into();
                     self.render(qh);
                 }
             }
             View::Notifications => {
-                if y >= 140.0 {
-                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
-                    if x < card_x + 240.0 {
-                        system_command("dunstctl", &["history-pop"]);
-                    } else {
-                        system_command("dunstctl", &["close-all"]);
-                    }
-                    self.status = "Notification daemon command sent".into();
+                let (card_x, _) = drawer_geometry(self.width);
+                let card_x = card_x as f64;
+                let y_hit = (266.0..324.0).contains(&y);
+                let history_hit = (card_x + 24.0..card_x + 232.0).contains(&x);
+                let clear_hit = (card_x + 248.0..card_x + 456.0).contains(&x);
+                if y_hit && history_hit {
+                    system_command("dunstctl", &["history-pop"]);
+                    self.status = "Requested the last notification from Dunst".into();
+                    self.render(qh);
+                } else if y_hit && clear_hit {
+                    system_command("dunstctl", &["close-all"]);
+                    self.status = "Sent close-all to Dunst".into();
                     self.render(qh);
                 }
             }
-            View::Settings => {
-                if y >= 132.0 {
-                    self.reduced_motion = !self.reduced_motion;
-                    save_reduced_motion(self.reduced_motion);
-                    self.status = format!(
-                        "Reduced motion {}",
-                        if self.reduced_motion { "enabled" } else { "disabled" }
-                    );
-                    self.render(qh);
-                }
-            }
+            View::Settings => {}
             View::Panel => {}
         }
     }
@@ -438,7 +443,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         apps: scan_applications(),
         query: String::new(),
         selected: 0,
-        reduced_motion: load_reduced_motion(),
         status: String::new(),
     };
 
@@ -932,7 +936,8 @@ mod tests {
     }
 
     #[test]
-    fn settings_are_persisted_as_plain_text() {
-        assert!(format!("reduced_motion = {}", true).contains("true"));
+    fn drawer_is_centered_and_bounded() {
+        assert_eq!(drawer_geometry(1920), (592, 736));
+        assert_eq!(drawer_geometry(640), (12, 616));
     }
 }
