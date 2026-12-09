@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <!-- Backup files live in the cache directory and are shared out through FileProvider. -->
-    <cache-path name="backups" path="." />
-    <files-path name="files" path="." />
-    <external-files-path name="recordings" path="Movies/" />
-</paths>

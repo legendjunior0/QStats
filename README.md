@@ -1,99 +1,42 @@
-# QStats
+# Caelestia Lite
 
-A Scene-style FPS meter for Android: live frame rate, frame time, jank and device
-telemetry on top of any app - plus session recording, a full stats breakdown and a
-modern, responsive Material 3 interface.
+A ground-up, low-overhead Wayland shell inspired by the feature set and visual language of [Caelestia Shell](https://github.com/caelestia-dots/shell).
 
-FrameScope runs shell commands exclusively through the official Shizuku UserService API.
-Privileged access is temporary and is available only while Shizuku is running.
+This branch intentionally replaces the Android QStats project tree with a separate Linux desktop-shell project. The `main` branch and other branches are unchanged.
 
----
+## Hard constraints
 
-## Features
+- Rust core; C only for a measured, isolated low-level backend if needed.
+- Wayland-native client; layer-shell surfaces for panel/launcher/OSD.
+- No Qt 6, Quickshell, QML, GTK, Electron, or embedded web runtime.
+- No mandatory Vulkan/OpenGL dependency. Prefer a small `wl_shm` renderer for the legacy AMD G-T48E/Radeon HD 6250 target; only enable a GPU backend after confirming real hardware acceleration.
+- No idle polling or continuous redraw. Event-driven state and damage-only updates.
+- Launcher must not block on disk scans, icon loading, subprocesses, or metadata.
+- Feature modules are lazy and bounded in memory.
 
-| Area | What you get |
-|---|---|
-| **Home tab** | Live CPU, GPU, temperature, battery, RAM and power readings, with device details |
-| **FPS tab** | User-controlled live FPS measurement, frame time and jank, frame-rate history, recording controls and current-session statistics |
-| **Floating overlay** | 5 styles (Pill, Compact, Classic, Detailed, RTSS-style), selectable rows, opacity + scale sliders, graph height, drag to reposition, tap to collapse |
-| **Past sessions** | Recorded runs with average / max / min FPS, 1% low, 5% low, smoothness score, jank count, peak temperature, per-second graph, CSV export and share |
-| **Tools tab** | Device information, screen test (colour patches + touch trail), top-process monitor, thermal sensor list, battery/power detail, measurement diagnostics and Shizuku shell console |
-| **Settings tab** | Shizuku connection status, permission request, banking app protection, sampling interval, smoothness target, theme controls, backup/restore and About |
-| **Extras** | Quick settings tile, foreground app detection, auto-hide overlay inside banking apps, per-session CSV/JSON storage |
+## Caelestia-inspired feature plan
 
-Data sources: `dumpsys SurfaceFlinger --latency` (true presented-frame timestamps,
-so the graph is frame accurate), `dumpsys gfxinfo` as a fallback, `dumpsys battery`,
-`dumpsys thermalservice`, `/proc/stat`, `/proc/meminfo`, `/sys` CPU and GPU clocks.
+Panel/status area, application launcher, overview/dashboard, quick settings, notifications, media controls, workspace indicators, OSDs, configurable widgets and shell IPC. The aim is to preserve useful shell behavior—not the original Qt/Quickshell implementation or its dependency graph.
 
----
+## Build status
 
-## Architecture: Shizuku UserService
+This branch is the clean native-shell bootstrap. It is not yet a complete replacement desktop shell. The next implementation steps are the Wayland connection/event loop, layer-shell surfaces, a damage-aware 2D renderer, then panel and launcher.
 
-FrameScope uses the official Shizuku UserService API for privileged shell commands:
-* **Only Shizuku UserService**: No alternate privileged execution path.
-* **Verified connection**: Readiness requires a successful command through the connected UserService.
-* **Isolated execution state**: Each command has its own execution ID, output streams, timeout, and cancellation.
-* **Lifecycle-aware access**: Permission, Shizuku Binder, UserService connection, and command verification are tracked independently.
-* **Temporary shell access**: Android permission grants and Shizuku shell access are distinct; shell access ends when Shizuku stops.
+## Build
 
----
+Install Rust and the system Wayland development packages, then:
 
-## Setup
-
-1. Install and start [Shizuku](https://shizuku.rikka.app/) using its official guide for your device and Android version.
-2. Open QStats and grant Shizuku permission in **Settings** when prompted.
-3. Wait for the UserService connection and command verification to complete. A prior successful setup is remembered, but shell access is unavailable whenever Shizuku is stopped; start Shizuku again and FrameScope reconnects.
-
-### Troubleshooting
-
-If privileged features are unavailable, check that Shizuku is running, grant FrameScope permission in Shizuku, and use **Settings -> Check status**. FrameScope reports permission, Binder, UserService, and command-verification status separately. Restarting Shizuku restores temporary shell access; it does not persistently grant Android permissions.
-
----
-
-## Banking App Compatibility
-
-Banking apps check the device for root, hooking frameworks, accessibility
-services and device-admin rights. FrameScope is deliberately built so those
-checks stay green:
-
-* No root, no Magisk, no KernelSU, no APatch;
-* **No AccessibilityService** and no DeviceAdminReceiver;
-* No hooking or TLS interception of any kind;
-* Only the standard Android `shell` user provided temporarily by Shizuku;
-* The floating overlay hides itself automatically when a banking, payment or
-  security app is in the foreground (pre-populated list plus a live detector
-  that scans the installed packages).
-
----
-
-## Building
-
-Requirements: JDK 17, Android SDK with platform 36 and build-tools 36.0.0.
-
-```bash
-export ANDROID_HOME=/path/to/android-sdk
-./gradlew assembleDebug
-# app/build/outputs/apk/debug/app-debug.apk
+```sh
+cargo build --release
+cargo run --release
 ```
 
-Run unit tests with `./gradlew testDebugUnitTest`.
+The initial executable checks the Wayland session and prints the selected low-end profile; graphical surfaces are the next milestone.
 
----
+## Hardware profile
 
-## Project Layout
+Default low-end profile targets 4 GB RAM and legacy integrated graphics. It disables costly effects and prioritizes interaction latency over decorative animation. Temperature is not used as a performance proxy; actual frame/input latency and CPU/RAM measurements are.
 
-```
-app/src/main/
-├── aidl/com/framescope/monitor/shell/   IShizukuService.aidl interface
-├── java/com/framescope/monitor/
-│   ├── core/          settings, models, banking app protection
-│   ├── shell/         Shizuku UserService implementation, runner, commands, parsers
-│   ├── metrics/       FPS sampler, system sampler, session store, engine
-│   ├── overlay/       foreground overlay service and overlay widgets
-│   ├── recorder/      screen recorder service
-│   └── ui/            Compose screens (Monitor, Overlay, Sessions, Tools, Settings)
-```
+## Upstream
 
-## License
-
-MIT.
+Caelestia Shell is GPL-3.0. This branch currently contains a clean-room architecture/bootstrap and feature references, not copied upstream source. Any upstream code brought in later must retain its GPL-3.0 notices and be clearly marked as modified.

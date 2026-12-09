@@ -1,0 +1,9 @@
+Caelestia Lite is intended to be distributed under the GNU General Public License
+version 3 or later. See https://www.gnu.org/licenses/gpl-3.0.html.
+
+Caelestia Shell upstream is licensed under GPL-3.0:
+https://github.com/caelestia-dots/shell/blob/main/LICENSE
+
+This branch currently contains a clean-room bootstrap and does not copy upstream
+implementation files. Preserve upstream attribution and license notices for any
+Caelestia source incorporated in future commits.
