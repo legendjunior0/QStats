@@ -8,7 +8,7 @@ Caelestia Lite is a ground-up, low-overhead Wayland desktop shell inspired by th
 - Top panel rendered into ARGB Wayland shared-memory buffers.
 - Event-driven rendering: no idle frame loop, animation timer, or compositor polling.
 - Application launcher with a one-time XDG .desktop index, live name filtering, selection, and launching.
-- Workspace drawer and switching for Hyprland and Sway.
+- Workspace overview, open-window listing, and click-to-focus for Hyprland and Sway.
 - Media transport through playerctl.
 - Wi-Fi, Bluetooth, volume, and mute actions through nmcli, bluetoothctl, and pactl.
 - Dunst notification-history restore and clear-all actions.
@@ -24,7 +24,7 @@ Caelestia Lite is a ground-up, low-overhead Wayland desktop shell inspired by th
 - Blur, shadows, animated transitions, and expensive transparency are intentionally excluded.
 - Shared-memory buffers are reused and bounded.
 
-This is a usable first shell implementation, but it is not yet full Caelestia feature parity. Native D-Bus notification ownership, media metadata/artwork, multi-monitor output management, OSDs, dashboard/overview, configurable widgets, and shell IPC remain planned.
+This is a usable first shell implementation, but it is not yet full Caelestia feature parity. Native D-Bus notification ownership, media metadata/artwork, multi-monitor output management, OSDs, configurable widgets and shell IPC remain planned.
 
 ## Requirements
 

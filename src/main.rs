@@ -47,7 +47,7 @@ impl View {
         match self {
             Self::Panel => "Caelestia Lite",
             Self::Launcher => "Applications",
-            Self::Workspaces => "Workspaces",
+            Self::Workspaces => "Overview & workspaces",
             Self::Media => "Media controls",
             Self::QuickSettings => "Quick settings",
             Self::Notifications => "Notifications",
@@ -60,6 +60,20 @@ impl View {
 struct AppEntry {
     name: String,
     exec: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+enum WindowTarget {
+    Hyprland(String),
+    Sway(i64),
+}
+
+#[derive(Debug, Clone)]
+struct WindowEntry {
+    title: String,
+    app_id: String,
+    workspace: String,
+    target: WindowTarget,
 }
 
 struct BufferSlot {
@@ -83,6 +97,7 @@ struct App {
     keyboard: Option<wl_keyboard::WlKeyboard>,
     pointer_device: Option<wl_pointer::WlPointer>,
     apps: Vec<AppEntry>,
+    windows: Vec<WindowEntry>,
     query: String,
     selected: usize,
     status: String,
@@ -99,6 +114,12 @@ impl App {
         self.selected = 0;
         self.query.clear();
         self.status.clear();
+        if view == View::Workspaces {
+            self.windows = scan_open_windows();
+            if self.windows.is_empty() {
+                self.status = "No open windows received from Hyprland/Sway IPC".into();
+            }
+        }
 
         if view.is_drawer() {
             self.layer.set_size(0, DRAWER_HEIGHT);
@@ -247,10 +268,25 @@ impl App {
             View::Workspaces => {
                 let (card_x, _) = drawer_geometry(self.width);
                 let card_x = card_x as f64;
-                if y >= 170.0 && x >= card_x + 24.0 {
-                    let col = ((x - card_x - 24.0) / 224.0).floor() as i32;
+                let relative_x = x - card_x - 24.0;
+                let relative_y = y - 376.0;
+                if relative_x >= 0.0 && relative_y >= 0.0
+                    && relative_y / 39.0 < 4.0
+                    && relative_y % 39.0 < 36.0
+                {
+                    let index = (relative_y / 39.0).floor() as usize;
+                    if let Some(window) = self.windows.get(index) {
+                        focus_window(window);
+                        self.status = format!("Focusing {}", clip(&window.title, 48));
+                        self.set_view(View::Panel, qh);
+                    }
+                    return;
+                }
+
+                if y >= 170.0 && y < 346.0 && x >= card_x + 24.0 {
+                    let col = ((relative_x) / 224.0).floor() as i32;
                     let row = ((y - 170.0) / 98.0).floor() as i32;
-                    let in_tile_x = (x - card_x - 24.0) % 224.0 < 208.0;
+                    let in_tile_x = relative_x >= 0.0 && relative_x % 224.0 < 208.0;
                     let in_tile_y = (y - 170.0) % 98.0 < 78.0;
                     let workspace = row * 3 + col + 1;
                     if in_tile_x && in_tile_y && (1..=6).contains(&workspace) {
@@ -383,6 +419,7 @@ impl App {
             height,
             self.view,
             &self.apps,
+            &self.windows,
             &self.query,
             self.selected,
             &self.status,
@@ -441,6 +478,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         keyboard: None,
         pointer_device: None,
         apps: scan_applications(),
+        windows: Vec::new(),
         query: String::new(),
         selected: 0,
         status: String::new(),
@@ -577,6 +615,112 @@ fn playerctl(action: &str) {
     system_command("playerctl", &[action]);
 }
 
+#[derive(Debug, Clone)]
+enum WindowTarget {
+    Hyprland(String),
+    Sway(i64),
+}
+
+#[derive(Debug, Clone)]
+struct WindowEntry {
+    title: String,
+    app_id: String,
+    workspace: String,
+    target: WindowTarget,
+}
+
+fn scan_open_windows() -> Vec<WindowEntry> {
+    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
+        if let Ok(output) = Command::new("hyprctl").args(["clients", "-j"]).output() {
+            if output.status.success() {
+                if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
+                    let mut windows = Vec::new();
+                    if let Some(clients) = value.as_array() {
+                        for client in clients {
+                            let Some(address) = client["address"].as_str() else { continue };
+                            let title = client["title"].as_str().unwrap_or("Untitled window");
+                            let app_id = client["class"].as_str().unwrap_or("Application");
+                            let workspace = client["workspace"]["name"].as_str().unwrap_or("?");
+                            windows.push(WindowEntry {
+                                title: title.to_owned(),
+                                app_id: app_id.to_owned(),
+                                workspace: workspace.to_owned(),
+                                target: WindowTarget::Hyprland(address.to_owned()),
+                            });
+                        }
+                    }
+                    windows.sort_by_key(|window| (window.workspace.clone(), window.app_id.to_lowercase()));
+                    return windows;
+                }
+            }
+        }
+    }
+
+    if std::env::var_os("SWAYSOCK").is_some() {
+        if let Ok(output) = Command::new("swaymsg").args(["-t", "get_tree", "-r"]).output() {
+            if output.status.success() {
+                if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
+                    let mut windows = Vec::new();
+                    collect_sway_windows(&value, "Sway", &mut windows);
+                    windows.sort_by_key(|window| (window.workspace.clone(), window.app_id.to_lowercase()));
+                    return windows;
+                }
+            }
+        }
+    }
+
+    Vec::new()
+}
+
+fn collect_sway_windows(
+    node: &serde_json::Value,
+    inherited_workspace: &str,
+    windows: &mut Vec<WindowEntry>,
+) {
+    let node_type = node["type"].as_str().unwrap_or("");
+    let workspace = if node_type == "workspace" {
+        node["name"].as_str().unwrap_or(inherited_workspace)
+    } else {
+        inherited_workspace
+    };
+
+    if node_type == "con" && node["pid"].is_number() {
+        if let Some(id) = node["id"].as_i64() {
+            let title = node["name"].as_str().unwrap_or("Untitled window");
+            let app_id = node["app_id"].as_str()
+                .or_else(|| node["window_properties"]["class"].as_str())
+                .unwrap_or("Application");
+            windows.push(WindowEntry {
+                title: title.to_owned(),
+                app_id: app_id.to_owned(),
+                workspace: workspace.to_owned(),
+                target: WindowTarget::Sway(id),
+            });
+        }
+    }
+
+    for key in ["nodes", "floating_nodes"] {
+        if let Some(children) = node[key].as_array() {
+            for child in children {
+                collect_sway_windows(child, workspace, windows);
+            }
+        }
+    }
+}
+
+fn focus_window(window: &WindowEntry) {
+    match &window.target {
+        WindowTarget::Hyprland(address) => {
+            let selector = format!("address:{address}");
+            system_command("hyprctl", &["dispatch", "focuswindow", &selector]);
+        }
+        WindowTarget::Sway(id) => {
+            let selector = format!("[con_id={id}]");
+            system_command("swaymsg", &[&selector, "focus"]);
+        }
+    }
+}
+
 fn switch_workspace(number: i32) {
     let value = number.to_string();
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
@@ -593,6 +737,7 @@ fn draw_ui(
     height: u32,
     view: View,
     apps: &[AppEntry],
+    windows: &[WindowEntry],
     query: &str,
     selected: usize,
     status: &str,
@@ -671,7 +816,27 @@ fn draw_ui(
                 text(pixels, width, height, x + 18, y + 18, &format!("WORKSPACE {}", index + 1), 0xFFEAF0FA, 2);
                 text(pixels, width, height, x + 18, y + 50, "SWITCH", 0xFF9CBFFF, 1);
             }
-            text(pixels, width, height, card_x + 28, card_y + card_h - 28, "HYPRLAND AND SWAY WORKSPACE DISPATCH", 0xFF91A0B8, 1);
+            text(
+                pixels, width, height, card_x + 28, card_y + 294,
+                &format!("OPEN WINDOWS  /  {}", windows.len()),
+                0xFF9CBFFF, 1,
+            );
+            for (index, window) in windows.iter().take(4).enumerate() {
+                let x = card_x + 24;
+                let y = card_y + 318 + index as i32 * 39;
+                rounded_rect(pixels, width, height, x, y, card_w - 48, 36, 0xFF222B3A, 7);
+                text(pixels, width, height, x + 12, y + 13, &clip(&window.app_id, 14), 0xFF9CBFFF, 1);
+                text(pixels, width, height, x + 150, y + 13, &clip(&window.title, 42), 0xFFEAF0FA, 1);
+                text(pixels, width, height, x + card_w - 122, y + 13, &clip(&window.workspace, 8), 0xFF91A0B8, 1);
+            }
+            if windows.is_empty() {
+                text(
+                    pixels, width, height, card_x + 28, card_y + 332,
+                    "WINDOW LIST REQUIRES HYPRLAND OR SWAY IPC",
+                    0xFFB3BDCC, 1,
+                );
+            }
+            text(pixels, width, height, card_x + 28, card_y + card_h - 28, "CLICK A WINDOW TO FOCUS IT", 0xFF91A0B8, 1);
         }
         View::Media => {
             rounded_rect(pixels, width, height, card_x + 24, card_y + 112, card_w - 48, 88, 0xFF253149, 9);
