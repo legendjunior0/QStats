@@ -615,7 +615,6 @@ fn playerctl(action: &str) {
     system_command("playerctl", &[action]);
 }
 
-#[derive(Debug, Clone)]
 fn scan_open_windows() -> Vec<WindowEntry> {
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
         if let Ok(output) = Command::new("hyprctl").args(["clients", "-j"]).output() {
