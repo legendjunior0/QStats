@@ -1,42 +1,51 @@
 # Caelestia Lite
 
-A ground-up, low-overhead Wayland shell inspired by the feature set and visual language of [Caelestia Shell](https://github.com/caelestia-dots/shell).
+Caelestia Lite is a ground-up, low-overhead Wayland shell inspired by the visual direction and feature set of [Caelestia Shell](https://github.com/caelestia-dots/shell). It is a native Rust client, not a Qt/Quickshell port.
 
-This branch intentionally replaces the Android QStats project tree with a separate Linux desktop-shell project. The `main` branch and other branches are unchanged.
+## Current implementation
 
-## Hard constraints
+- Native Wayland client using `wayland-client` and `wlr-layer-shell`.
+- Top panel rendered into Wayland shared-memory buffers.
+- Event-driven rendering: no idle frame loop, no animation timer, no compositor polling.
+- Application index built once from XDG `.desktop` entries; launcher supports typing, selection, and direct process launch.
+- Workspace switching for Hyprland and Sway.
+- Media transport via `playerctl`.
+- Quick actions for Wi-Fi, Bluetooth and audio via `nmcli`, `bluetoothctl`, and `pactl`.
+- Notification history/clear actions for Dunst.
+- Basic persisted reduced-motion preference.
 
-- Rust core; C only for a measured, isolated low-level backend if needed.
-- Wayland-native client; layer-shell surfaces for panel/launcher/OSD.
+## Design constraints
+
 - No Qt 6, Quickshell, QML, GTK, Electron, or embedded web runtime.
-- No mandatory Vulkan/OpenGL dependency. Prefer a small `wl_shm` renderer for the legacy AMD G-T48E/Radeon HD 6250 target; only enable a GPU backend after confirming real hardware acceleration.
-- No idle polling or continuous redraw. Event-driven state and damage-only updates.
-- Launcher must not block on disk scans, icon loading, subprocesses, or metadata.
-- Feature modules are lazy and bounded in memory.
-
-## Caelestia-inspired feature plan
-
-Panel/status area, application launcher, overview/dashboard, quick settings, notifications, media controls, workspace indicators, OSDs, configurable widgets and shell IPC. The aim is to preserve useful shell behavior—not the original Qt/Quickshell implementation or its dependency graph.
-
-## Build status
-
-This branch is the clean native-shell bootstrap. It is not yet a complete replacement desktop shell. The next implementation steps are the Wayland connection/event loop, layer-shell surfaces, a damage-aware 2D renderer, then panel and launcher.
+- No required OpenGL ES, OpenGL, or Vulkan renderer. The first backend is CPU-rendered ARGB shared memory, so it does not assume unsupported acceleration on legacy Radeon hardware.
+- No idle polling or continuous redraw; redraws happen on compositor configure/input/buffer-release events.
+- No process-per-widget architecture. System commands are spawned only after a user action.
+- Application discovery runs once at startup; the launcher filters the in-memory index.
+- Animation, blur, shadows and expensive transparency are intentionally excluded from the low-end profile.
 
 ## Build
 
-Install Rust and the system Wayland development packages, then:
+Required: Rust stable, a Wayland compositor with `wlr-layer-shell-unstable-v1`, and Wayland development/runtime support.
 
 ```sh
 cargo build --release
+cargo test
 cargo run --release
 ```
 
-The initial executable checks the Wayland session and prints the selected low-end profile; graphical surfaces are the next milestone.
+Optional system integrations: `playerctl`, `nmcli`, `bluetoothctl`, `pactl`, and `dunstctl`. They are invoked only when their corresponding controls are clicked.
 
-## Hardware profile
+## Controls
 
-Default low-end profile targets 4 GB RAM and legacy integrated graphics. It disables costly effects and prioritizes interaction latency over decorative animation. Temperature is not used as a performance proxy; actual frame/input latency and CPU/RAM measurements are.
+- Click **Apps**, type to filter, use Up/Down and Enter to launch, Escape to close.
+- Click **Spaces** to switch Hyprland/Sway workspaces.
+- **Media**, **Quick**, **Alerts**, and **Settings** open their respective control drawers.
+- The shell does not replace a display manager, compositor, lock screen, notification daemon, or audio/network service.
 
-## Upstream
+## Roadmap
 
-Caelestia Shell is GPL-3.0. This branch currently contains a clean-room architecture/bootstrap and feature references, not copied upstream source. Any upstream code brought in later must retain its GPL-3.0 notices and be clearly marked as modified.
+This is the first functional shell slice, not feature parity with Caelestia yet. Still planned: native D-Bus notification ownership, media metadata/artwork, output-aware multi-monitor surfaces, widget/IPC API, richer settings and workspace state, OSDs, dashboard/overview, and automated performance instrumentation.
+
+## License and upstream
+
+The original Caelestia Shell is GPL-3.0. This branch currently contains a clean-room implementation and feature references, not copied upstream source. Future upstream-derived code must retain its GPL-3.0 notices and be marked as modified.

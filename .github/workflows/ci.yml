@@ -1,0 +1,28 @@
+name: Rust CI
+
+on:
+  push:
+    branches: [caelestia-lite-wayland]
+  pull_request:
+    branches: [caelestia-lite-wayland]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Test
+        run: cargo test --locked
+      - name: Build release
+        run: cargo build --release --locked
+      - name: Lint
+        run: cargo clippy --all-targets --locked -- -D warnings

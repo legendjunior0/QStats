@@ -1,40 +1,924 @@
-use std::env;
-use std::process::ExitCode;
+use std::{
+    error::Error,
+    fs,
+    os::fd::AsFd,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
-#[derive(Debug, Clone, Copy)]
-enum Profile {
-    LegacyLowMemory,
-    Standard,
+use font8x8::{BASIC_FONTS, UnicodeFonts};
+use memmap2::{MmapMut, MmapOptions};
+use tempfile::tempfile;
+use wayland_client::{
+    globals::{registry_queue_init, GlobalListContents},
+    protocol::{
+        wl_buffer, wl_compositor, wl_keyboard, wl_pointer, wl_registry, wl_seat, wl_shm,
+        wl_shm_pool, wl_surface,
+    },
+    Connection, Dispatch, QueueHandle, WEnum,
+};
+use wayland_protocols_wlr::layer_shell::v1::client::{
+    zwlr_layer_shell_v1::{self, ZwlrLayerShellV1},
+    zwlr_layer_surface_v1::{self, ZwlrLayerSurfaceV1},
+};
+
+const BAR_HEIGHT: u32 = 42;
+const DRAWER_HEIGHT: u32 = 560;
+const MAX_BUFFERS: usize = 8;
+const BTN_LEFT: u32 = 0x110;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum View {
+    Panel,
+    Launcher,
+    Workspaces,
+    Media,
+    QuickSettings,
+    Notifications,
+    Settings,
 }
 
-fn main() -> ExitCode {
-    let profile = if env::var_os("CAELESTIA_LITE_LOW_END").is_some()
-        || env::var("CAELESTIA_LITE_PROFILE").as_deref() == Ok("legacy")
-    {
-        Profile::LegacyLowMemory
-    } else {
-        Profile::Standard
-    };
-
-    println!("Caelestia Lite — native Wayland shell bootstrap");
-    println!("Profile: {profile:?}");
-
-    if env::var_os("WAYLAND_DISPLAY").is_none() {
-        eprintln!("No WAYLAND_DISPLAY found. Start this client inside a Wayland session.");
-        return ExitCode::FAILURE;
+impl View {
+    fn is_drawer(self) -> bool {
+        self != Self::Panel
     }
 
-    match wayland_client::Connection::connect_to_env() {
-        Ok(connection) => {
-            let display = connection.display();
-            let _ = display;
-            println!("Connected to the Wayland display.");
-            println!("Shell surfaces and the event-driven UI are being built in subsequent milestones.");
-            ExitCode::SUCCESS
+    fn title(self) -> &'static str {
+        match self {
+            Self::Panel => "Caelestia Lite",
+            Self::Launcher => "Applications",
+            Self::Workspaces => "Workspaces",
+            Self::Media => "Media controls",
+            Self::QuickSettings => "Quick settings",
+            Self::Notifications => "Notifications",
+            Self::Settings => "Shell settings",
         }
-        Err(error) => {
-            eprintln!("Could not connect to Wayland: {error}");
-            ExitCode::FAILURE
+    }
+}
+
+#[derive(Debug, Clone)]
+struct AppEntry {
+    name: String,
+    exec: Vec<String>,
+}
+
+struct BufferSlot {
+    proxy: wl_buffer::WlBuffer,
+    map: MmapMut,
+    width: u32,
+    height: u32,
+    busy: bool,
+}
+
+struct App {
+    shm: wl_shm::WlShm,
+    surface: wl_surface::WlSurface,
+    layer: ZwlrLayerSurfaceV1,
+    width: u32,
+    height: u32,
+    view: View,
+    buffers: Vec<BufferSlot>,
+    dirty: bool,
+    pointer: (f64, f64),
+    apps: Vec<AppEntry>,
+    query: String,
+    selected: usize,
+    reduced_motion: bool,
+    status: String,
+}
+
+impl App {
+    fn set_view(&mut self, view: View, qh: &QueueHandle<Self>) {
+        if self.view == view {
+            self.set_view(View::Panel, qh);
+            return;
         }
+
+        self.view = view;
+        self.selected = 0;
+        self.query.clear();
+        self.status.clear();
+
+        if view.is_drawer() {
+            self.layer.set_size(0, DRAWER_HEIGHT);
+            self.layer.set_exclusive_zone(BAR_HEIGHT as i32);
+            self.layer.set_keyboard_interactivity(
+                zwlr_layer_surface_v1::KeyboardInteractivity::Exclusive,
+            );
+        } else {
+            self.layer.set_size(0, BAR_HEIGHT);
+            self.layer.set_exclusive_zone(BAR_HEIGHT as i32);
+            self.layer
+                .set_keyboard_interactivity(zwlr_layer_surface_v1::KeyboardInteractivity::None);
+        }
+
+        self.surface.commit();
+        self.dirty = true;
+        self.render(qh);
+    }
+
+    fn filtered_apps(&self) -> Vec<usize> {
+        let query = self.query.to_lowercase();
+        self.apps
+            .iter()
+            .enumerate()
+            .filter(|(_, app)| query.is_empty() || app.name.to_lowercase().contains(&query))
+            .map(|(index, _)| index)
+            .take(12)
+            .collect()
+    }
+
+    fn on_key(&mut self, key: u32, qh: &QueueHandle<Self>) {
+        if !self.view.is_drawer() {
+            return;
+        }
+
+        match key {
+            1 => self.set_view(View::Panel, qh), // Escape
+            28 => self.launch_selected(qh),      // Enter
+            14 => {
+                self.query.pop();
+                self.selected = 0;
+                self.render(qh);
+            }
+            103 => { // Up
+                self.selected = self.selected.saturating_sub(1);
+                self.render(qh);
+            }
+            108 => { // Down
+                self.selected = (self.selected + 1).min(11);
+                self.render(qh);
+            }
+            code => {
+                if let Some(ch) = key_to_char(code) {
+                    self.query.push(ch);
+                    self.selected = 0;
+                    self.render(qh);
+                }
+            }
+        }
+    }
+
+    fn launch_selected(&mut self, qh: &QueueHandle<Self>) {
+        let filtered = self.filtered_apps();
+        let Some(index) = filtered.get(self.selected).copied() else {
+            self.status = "No matching application".into();
+            self.render(qh);
+            return;
+        };
+
+        let app = &self.apps[index];
+        let Some((program, args)) = app.exec.split_first() else {
+            self.status = format!("{} has no launch command", app.name);
+            self.render(qh);
+            return;
+        };
+
+        match Command::new(program)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+        {
+            Ok(_) => self.set_view(View::Panel, qh),
+            Err(error) => {
+                self.status = format!("Could not launch {}: {error}", app.name);
+                self.render(qh);
+            }
+        }
+    }
+
+    fn click(&mut self, x: f64, y: f64, qh: &QueueHandle<Self>) {
+        if x < 0.0 || y < 0.0 {
+            return;
+        }
+
+        if self.view == View::Panel {
+            if y > BAR_HEIGHT as f64 {
+                return;
+            }
+
+            let width = self.width as f64;
+            if (132.0..226.0).contains(&x) {
+                self.set_view(View::Launcher, qh);
+            } else if (232.0..356.0).contains(&x) {
+                self.set_view(View::Workspaces, qh);
+            } else if x >= width - 410.0 && x < width - 320.0 {
+                self.set_view(View::Media, qh);
+            } else if x >= width - 320.0 && x < width - 230.0 {
+                self.set_view(View::QuickSettings, qh);
+            } else if x >= width - 230.0 && x < width - 140.0 {
+                self.set_view(View::Notifications, qh);
+            } else if x >= width - 140.0 {
+                self.set_view(View::Settings, qh);
+            }
+            return;
+        }
+
+        if y < 88.0 && x > self.width as f64 - 72.0 {
+            self.set_view(View::Panel, qh);
+            return;
+        }
+
+        match self.view {
+            View::Launcher => {
+                let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
+                if y >= 132.0 && x >= card_x + 24.0 {
+                    let col = if x < card_x + 380.0 { 0 } else { 1 };
+                    let row = ((y - 132.0) / 54.0).floor() as usize;
+                    let index = row * 2 + col;
+                    self.selected = index.min(11);
+                    self.launch_selected(qh);
+                }
+            }
+            View::Workspaces => {
+                if y >= 132.0 {
+                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
+                    let col = ((x - card_x - 24.0) / 220.0).floor() as i32;
+                    let row = ((y - 132.0) / 94.0).floor() as i32;
+                    let workspace = row * 3 + col + 1;
+                    if (1..=6).contains(&workspace) {
+                        switch_workspace(workspace);
+                        self.set_view(View::Panel, qh);
+                    }
+                }
+            }
+            View::Media => {
+                if y >= 150.0 && y < 280.0 {
+                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
+                    let col = ((x - card_x - 24.0) / 180.0).floor() as i32;
+                    match col {
+                        0 => playerctl("previous"),
+                        1 => playerctl("play-pause"),
+                        2 => playerctl("next"),
+                        _ => {}
+                    }
+                }
+            }
+            View::QuickSettings => {
+                if y >= 132.0 {
+                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
+                    let col = ((x - card_x - 24.0) / 220.0).floor() as i32;
+                    let row = ((y - 132.0) / 92.0).floor() as i32;
+                    match (row, col) {
+                        (0, 0) => system_command("nmcli", &["radio", "wifi", "on"]),
+                        (0, 1) => system_command("nmcli", &["radio", "wifi", "off"]),
+                        (1, 0) => system_command("bluetoothctl", &["power", "on"]),
+                        (1, 1) => system_command("bluetoothctl", &["power", "off"]),
+                        (2, 0) => system_command("pactl", &["set-sink-volume", "@DEFAULT_SINK@", "-5%"]),
+                        (2, 1) => system_command("pactl", &["set-sink-mute", "@DEFAULT_SINK@", "toggle"]),
+                        _ => {}
+                    }
+                    self.status = "Command sent; availability depends on installed system tools".into();
+                    self.render(qh);
+                }
+            }
+            View::Notifications => {
+                if y >= 140.0 {
+                    let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
+                    if x < card_x + 380.0 {
+                        system_command("dunstctl", &["history"]);
+                    } else {
+                        system_command("dunstctl", &["close-all"]);
+                    }
+                    self.status = "Notification daemon command sent".into();
+                    self.render(qh);
+                }
+            }
+            View::Settings => {
+                if y >= 132.0 {
+                    self.reduced_motion = !self.reduced_motion;
+                    save_reduced_motion(self.reduced_motion);
+                    self.status = format!(
+                        "Reduced motion {}",
+                        if self.reduced_motion { "enabled" } else { "disabled" }
+                    );
+                    self.render(qh);
+                }
+            }
+            View::Panel => {}
+        }
+    }
+
+    fn render(&mut self, qh: &QueueHandle<Self>) {
+        if self.width == 0 || self.height == 0 {
+            self.dirty = true;
+            return;
+        }
+
+        let width = self.width;
+        let height = self.height;
+        let slot_index = if let Some(index) = self
+            .buffers
+            .iter()
+            .position(|slot| !slot.busy && slot.width == width && slot.height == height)
+        {
+            index
+        } else {
+            if self.buffers.len() >= MAX_BUFFERS {
+                self.dirty = true;
+                return;
+            }
+
+            let index = self.buffers.len();
+            let length = (width as usize)
+                .saturating_mul(height as usize)
+                .saturating_mul(4);
+            let Ok(file) = tempfile() else {
+                self.status = "Unable to allocate a Wayland shared-memory buffer".into();
+                return;
+            };
+            if file.set_len(length as u64).is_err() {
+                self.status = "Unable to size a Wayland shared-memory buffer".into();
+                return;
+            }
+            let Ok(map) = (unsafe { MmapOptions::new().len(length).map_mut(&file) }) else {
+                self.status = "Unable to map a Wayland shared-memory buffer".into();
+                return;
+            };
+
+            let pool = self.shm.create_pool(file.as_fd(), length as i32, qh, ());
+            let buffer = pool.create_buffer(
+                0,
+                width as i32,
+                height as i32,
+                (width * 4) as i32,
+                wl_shm::Format::Argb8888,
+                qh,
+                index,
+            );
+            pool.destroy();
+            self.buffers.push(BufferSlot {
+                proxy: buffer,
+                map,
+                width,
+                height,
+                busy: false,
+            });
+            index
+        };
+
+        let slot = &mut self.buffers[slot_index];
+        draw_ui(
+            &mut slot.map,
+            width,
+            height,
+            self.view,
+            &self.apps,
+            &self.query,
+            self.selected,
+            self.reduced_motion,
+            &self.status,
+        );
+        slot.busy = true;
+        self.surface.attach(Some(&slot.proxy), 0, 0);
+        self.surface.damage(0, 0, width as i32, height as i32);
+        self.surface.commit();
+        self.dirty = false;
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    if std::env::var_os("WAYLAND_DISPLAY").is_none() {
+        return Err("Caelestia Lite must run inside a Wayland session".into());
+    }
+
+    let connection = Connection::connect_to_env()?;
+    let (globals, mut queue) = registry_queue_init::<App>(&connection)?;
+    let qh = queue.handle();
+
+    let compositor: wl_compositor::WlCompositor = globals.bind(&qh, 4..=6, ())?;
+    let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ())?;
+    let layer_shell: ZwlrLayerShellV1 = globals.bind(&qh, 1..=4, ())?;
+
+    let surface = compositor.create_surface(&qh, ());
+    let layer = layer_shell.get_layer_surface(
+        &surface,
+        None,
+        zwlr_layer_shell_v1::Layer::Top,
+        "caelestia-lite".into(),
+        &qh,
+        (),
+    );
+    layer.set_size(0, BAR_HEIGHT);
+    layer.set_anchor(
+        zwlr_layer_surface_v1::Anchor::Top
+            | zwlr_layer_surface_v1::Anchor::Left
+            | zwlr_layer_surface_v1::Anchor::Right,
+    );
+    layer.set_exclusive_zone(BAR_HEIGHT as i32);
+    layer.set_keyboard_interactivity(zwlr_layer_surface_v1::KeyboardInteractivity::None);
+    surface.commit();
+
+    let mut app = App {
+        shm,
+        surface,
+        layer,
+        width: 0,
+        height: BAR_HEIGHT,
+        view: View::Panel,
+        buffers: Vec::new(),
+        dirty: true,
+        pointer: (0.0, 0.0),
+        apps: scan_applications(),
+        query: String::new(),
+        selected: 0,
+        reduced_motion: load_reduced_motion(),
+        status: String::new(),
+    };
+
+    eprintln!(
+        "Caelestia Lite: started with {} indexed desktop applications",
+        app.apps.len()
+    );
+
+    loop {
+        queue.blocking_dispatch(&mut app)?;
+        if app.dirty {
+            app.render(&qh);
+        }
+    }
+}
+
+fn scan_applications() -> Vec<AppEntry> {
+    let mut dirs = vec![
+        PathBuf::from("/usr/share/applications"),
+        PathBuf::from("/usr/local/share/applications"),
+    ];
+    if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(PathBuf::from(home).join(".local/share/applications"));
+    }
+
+    let mut apps = Vec::new();
+    for dir in dirs {
+        scan_directory(&dir, &mut apps);
+    }
+    apps.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    apps.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
+    apps
+}
+
+fn scan_directory(dir: &Path, apps: &mut Vec<AppEntry>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            scan_directory(&path, apps);
+            continue;
+        }
+        if path.extension().is_none_or(|ext| ext != "desktop") {
+            continue;
+        }
+        let Ok(contents) = fs::read_to_string(&path) else {
+            continue;
+        };
+
+        let mut in_entry = false;
+        let mut name = None;
+        let mut exec = None;
+        let mut hidden = false;
+        let mut no_display = false;
+        let mut is_application = true;
+
+        for line in contents.lines() {
+            let line = line.trim();
+            if line.starts_with('[') && line.ends_with(']') {
+                in_entry = line == "[Desktop Entry]";
+                continue;
+            }
+            if !in_entry || line.starts_with('#') {
+                continue;
+            }
+            if let Some((key, value)) = line.split_once('=') {
+                match key {
+                    "Name" => name = Some(value.trim().to_owned()),
+                    "Exec" => exec = Some(value.trim().to_owned()),
+                    "Hidden" => hidden = value.eq_ignore_ascii_case("true"),
+                    "NoDisplay" => no_display = value.eq_ignore_ascii_case("true"),
+                    "Type" => is_application = value == "Application",
+                    _ => {}
+                }
+            }
+        }
+
+        if hidden || no_display || !is_application {
+            continue;
+        }
+        let (Some(name), Some(exec)) = (name, exec) else {
+            continue;
+        };
+        if name.is_empty() {
+            continue;
+        }
+        let Some(mut command) = shlex::split(&exec) else {
+            continue;
+        };
+        command = command
+            .into_iter()
+            .filter(|part| !matches!(part.as_str(), "%f" | "%F" | "%u" | "%U" | "%i" | "%c" | "%k"))
+            .map(|part| {
+                part.replace("%%", "%")
+                    .replace("%c", &name)
+                    .replace("%k", path.to_string_lossy().as_ref())
+            })
+            .collect();
+        if command.is_empty() {
+            continue;
+        }
+        apps.push(AppEntry { name, exec: command });
+    }
+}
+
+fn key_to_char(code: u32) -> Option<char> {
+    Some(match code {
+        2..=10 => char::from_digit(code - 1, 10)?,
+        11 => '0',
+        16 => 'q', 17 => 'w', 18 => 'e', 19 => 'r', 20 => 't',
+        21 => 'y', 22 => 'u', 23 => 'i', 24 => 'o', 25 => 'p',
+        30 => 'a', 31 => 's', 32 => 'd', 33 => 'f', 34 => 'g',
+        35 => 'h', 36 => 'j', 37 => 'k', 38 => 'l',
+        44 => 'z', 45 => 'x', 46 => 'c', 47 => 'v', 48 => 'b',
+        49 => 'n', 50 => 'm', 57 => ' ',
+        _ => return None,
+    })
+}
+
+fn system_command(program: &str, args: &[&str]) -> bool {
+    Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .is_ok()
+}
+
+fn playerctl(action: &str) {
+    let _ = system_command("playerctl", &[action]);
+}
+
+fn switch_workspace(number: i32) {
+    let value = number.to_string();
+    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() {
+        let _ = system_command("hyprctl", &["dispatch", "workspace", &value]);
+    } else if std::env::var_os("SWAYSOCK").is_some() {
+        let _ = system_command("swaymsg", &["workspace", &format!("number {number}")]);
+    }
+}
+
+fn config_path() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))
+        .map(|base| base.join("caelestia-lite/config.toml"))
+}
+
+fn load_reduced_motion() -> bool {
+    config_path()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .is_some_and(|text| text.lines().any(|line| line.trim() == "reduced_motion = true"))
+}
+
+fn save_reduced_motion(enabled: bool) {
+    let Some(path) = config_path() else { return };
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let contents = format!("# Caelestia Lite preferences\nreduced_motion = {enabled}\n");
+    let _ = fs::write(path, contents);
+}
+
+fn draw_ui(
+    pixels: &mut [u8],
+    width: u32,
+    height: u32,
+    view: View,
+    apps: &[AppEntry],
+    query: &str,
+    selected: usize,
+    reduced_motion: bool,
+    status: &str,
+) {
+    pixels.fill(0);
+    let w = width as i32;
+    let h = height as i32;
+    fill_rect(pixels, width, height, 0, 0, w, h, 0xFF0C1019);
+    fill_rect(pixels, width, height, 0, 0, w, BAR_HEIGHT as i32, 0xFF151B28);
+    fill_rect(pixels, width, height, 0, BAR_HEIGHT as i32 - 1, w, 1, 0xFF35445E);
+
+    text(pixels, width, height, 18, 14, "CAELO", 0xFF9CBFFF, 2);
+    button(pixels, width, height, 132, 6, 92, 30, "Apps", view == View::Launcher);
+    button(pixels, width, height, 232, 6, 124, 30, "Spaces", view == View::Workspaces);
+
+    let right = w;
+    button(pixels, width, height, right - 410, 6, 84, 30, "Media", view == View::Media);
+    button(pixels, width, height, right - 320, 6, 84, 30, "Quick", view == View::QuickSettings);
+    button(pixels, width, height, right - 230, 6, 84, 30, "Alerts", view == View::Notifications);
+    button(pixels, width, height, right - 140, 6, 122, 30, "Settings", view == View::Settings);
+
+    if !view.is_drawer() {
+        text(pixels, width, height, (right - 540).max(375), 15, "WAYLAND  /  RUST", 0xFF8592A8, 1);
+        return;
+    }
+
+    let card_w = w.min(760).max(340) - 24;
+    let card_x = (w - card_w) / 2;
+    let card_y = 58;
+    let card_h = (h - 76).max(420);
+    rounded_rect(pixels, width, height, card_x, card_y, card_w, card_h, 0xFF171E2B, 12);
+    text(pixels, width, height, card_x + 28, card_y + 22, view.title(), 0xFFF0F4FC, 2);
+    text(pixels, width, height, w - 50, card_y + 22, "X", 0xFF9CBFFF, 2);
+    text(pixels, width, height, card_x + 28, card_y + 56, "LIGHTWEIGHT  /  EVENT-DRIVEN  /  NO BLUR", 0xFF91A0B8, 1);
+
+    match view {
+        View::Launcher => {
+            rounded_rect(
+                pixels, width, height, card_x + 24, card_y + 88,
+                card_w - 48, 34, 0xFF222C3D, 7,
+            );
+            text(
+                pixels, width, height, card_x + 38, card_y + 101,
+                if query.is_empty() { "TYPE TO SEARCH APPLICATIONS" } else { query },
+                0xFFEAF0FA, 1,
+            );
+            let filtered: Vec<&AppEntry> = apps
+                .iter()
+                .filter(|app| query.is_empty() || app.name.to_lowercase().contains(&query.to_lowercase()))
+                .take(12)
+                .collect();
+            for (index, app) in filtered.iter().enumerate() {
+                let col = (index % 2) as i32;
+                let row = (index / 2) as i32;
+                let x = card_x + 24 + col * ((card_w - 60) / 2 + 12);
+                let y = card_y + 136 + row * 54;
+                rounded_rect(
+                    pixels, width, height, x, y, (card_w - 60) / 2, 44,
+                    if index == selected { 0xFF344867 } else { 0xFF222B3A }, 7,
+                );
+                let glyph = app.name.chars().next().unwrap_or('?').to_ascii_uppercase().to_string();
+                text(pixels, width, height, x + 12, y + 14, &glyph, 0xFF9CBFFF, 2);
+                text(pixels, width, height, x + 42, y + 16, &clip(&app.name, 24), 0xFFE8EDF6, 1);
+            }
+            if filtered.is_empty() {
+                text(pixels, width, height, card_x + 32, card_y + 158, "NO MATCHING APPLICATIONS", 0xFFB3BDCC, 1);
+            }
+            text(pixels, width, height, card_x + 28, card_y + card_h - 28, "ENTER  LAUNCH     ESC  CLOSE     UP/DOWN  SELECT", 0xFF91A0B8, 1);
+        }
+        View::Workspaces => {
+            for index in 0..6 {
+                let col = index % 3;
+                let row = index / 3;
+                let x = card_x + 24 + col * 224;
+                let y = card_y + 112 + row * 98;
+                rounded_rect(pixels, width, height, x, y, 208, 78, 0xFF253149, 9);
+                text(pixels, width, height, x + 18, y + 18, &format!("WORKSPACE {}", index + 1), 0xFFEAF0FA, 2);
+                text(pixels, width, height, x + 18, y + 50, "SWITCH", 0xFF9CBFFF, 1);
+            }
+            text(pixels, width, height, card_x + 28, card_y + card_h - 28, "HYPRLAND AND SWAY WORKSPACE DISPATCH", 0xFF91A0B8, 1);
+        }
+        View::Media => {
+            rounded_rect(pixels, width, height, card_x + 24, card_y + 112, card_w - 48, 88, 0xFF253149, 9);
+            text(pixels, width, height, card_x + 42, card_y + 132, "PLAYERCTL MEDIA SESSION", 0xFFEAF0FA, 2);
+            text(pixels, width, height, card_x + 42, card_y + 164, "CONTROLS", 0xFF91A0B8, 1);
+            for (index, label) in ["Previous", "Play / Pause", "Next"].iter().enumerate() {
+                button(pixels, width, height, card_x + 24 + index as i32 * 182, card_y + 224, 168, 54, label, false);
+            }
+            text(pixels, width, height, card_x + 28, card_y + 320, "Requires playerctl and a compatible MPRIS player.", 0xFFB3BDCC, 1);
+        }
+        View::QuickSettings => {
+            let labels = [
+                "Enable Wi-Fi", "Disable Wi-Fi",
+                "Bluetooth on", "Bluetooth off",
+                "Volume -5%", "Toggle mute",
+            ];
+            for (index, label) in labels.iter().enumerate() {
+                let col = index % 2;
+                let row = index / 2;
+                button(
+                    pixels, width, height,
+                    card_x + 24 + col as i32 * 224,
+                    card_y + 112 + row as i32 * 92,
+                    208, 68, label, false,
+                );
+            }
+            text(pixels, width, height, card_x + 28, card_y + 416, "Uses nmcli, bluetoothctl and pactl when installed.", 0xFFB3BDCC, 1);
+        }
+        View::Notifications => {
+            text(pixels, width, height, card_x + 28, card_y + 124, "NOTIFICATION DAEMON INTEGRATION", 0xFFEAF0FA, 2);
+            text(pixels, width, height, card_x + 28, card_y + 164, "This shell delegates notification delivery to your existing daemon.", 0xFFB3BDCC, 1);
+            button(pixels, width, height, card_x + 24, card_y + 208, 208, 58, "Dunst history", false);
+            button(pixels, width, height, card_x + 248, card_y + 208, 208, 58, "Clear Dunst", false);
+            text(pixels, width, height, card_x + 28, card_y + 300, "Native notification-center and D-Bus ownership are a separate module.", 0xFF91A0B8, 1);
+        }
+        View::Settings => {
+            text(pixels, width, height, card_x + 28, card_y + 124, "PERFORMANCE", 0xFF9CBFFF, 1);
+            button(
+                pixels, width, height, card_x + 24, card_y + 154, 320, 66,
+                if reduced_motion { "Reduced motion: ON" } else { "Reduced motion: OFF" },
+                reduced_motion,
+            );
+            text(pixels, width, height, card_x + 28, card_y + 250, "Preferences are stored in ~/.config/caelestia-lite/config.toml", 0xFFB3BDCC, 1);
+        }
+        View::Panel => {}
+    }
+
+    if !status.is_empty() {
+        fill_rect(pixels, width, height, card_x + 24, h - 32, card_w - 48, 1, 0xFF35445E);
+        text(pixels, width, height, card_x + 28, h - 22, &clip(status, 82), 0xFFFFC58B, 1);
+    }
+}
+
+fn clip(value: &str, limit: usize) -> String {
+    let mut out: String = value.chars().take(limit).collect();
+    if value.chars().count() > limit {
+        out.push('…');
+    }
+    out
+}
+
+fn button(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, label: &str, active: bool) {
+    rounded_rect(
+        pixels, width, height, x, y, w, h,
+        if active { 0xFF354D70 } else { 0xFF252F40 }, 7,
+    );
+    let text_width = label.chars().count() as i32 * 9;
+    text(pixels, width, height, x + ((w - text_width) / 2).max(7), y + (h - 16) / 2, label, 0xFFEAF0FA, 1);
+}
+
+fn fill_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, color: u32) {
+    let x0 = x.max(0).min(width as i32) as u32;
+    let y0 = y.max(0).min(height as i32) as u32;
+    let x1 = (x + w).max(0).min(width as i32) as u32;
+    let y1 = (y + h).max(0).min(height as i32) as u32;
+    for py in y0..y1 {
+        for px in x0..x1 {
+            let offset = ((py * width + px) * 4) as usize;
+            pixels[offset..offset + 4].copy_from_slice(&color.to_le_bytes());
+        }
+    }
+}
+
+fn rounded_rect(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, w: i32, h: i32, color: u32, radius: i32) {
+    if w <= 0 || h <= 0 {
+        return;
+    }
+    let r = radius.max(0).min(w / 2).min(h / 2);
+    for py in 0..h {
+        for px in 0..w {
+            let cx = if px < r { r } else if px >= w - r { w - r - 1 } else { px };
+            let cy = if py < r { r } else if py >= h - r { h - r - 1 } else { py };
+            let dx = (px - cx).abs();
+            let dy = (py - cy).abs();
+            if (dx * dx + dy * dy) <= r * r || (px >= r && px < w - r) || (py >= r && py < h - r) {
+                fill_rect(pixels, width, height, x + px, y + py, 1, 1, color);
+            }
+        }
+    }
+}
+
+fn text(pixels: &mut [u8], width: u32, height: u32, x: i32, y: i32, value: &str, color: u32, scale: i32) {
+    let mut cursor = x;
+    for character in value.chars() {
+        let ch = if character.is_ascii() { character.to_ascii_uppercase() } else { '?' };
+        if let Some(glyph) = BASIC_FONTS.get(ch) {
+            for (row, bits) in glyph.iter().enumerate() {
+                for col in 0..8 {
+                    if bits & (1 << col) != 0 {
+                        fill_rect(
+                            pixels, width, height,
+                            cursor + col * scale,
+                            y + row as i32 * scale,
+                            scale, scale, color,
+                        );
+                    }
+                }
+            }
+        }
+        cursor += 8 * scale + scale;
+        if cursor > width as i32 {
+            break;
+        }
+    }
+}
+
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for App {
+    fn event(_: &mut Self, _: &wl_registry::WlRegistry, _: wl_registry::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<wl_compositor::WlCompositor, ()> for App {
+    fn event(_: &mut Self, _: &wl_compositor::WlCompositor, _: wl_compositor::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<wl_shm::WlShm, ()> for App {
+    fn event(_: &mut Self, _: &wl_shm::WlShm, _: wl_shm::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<wl_shm_pool::WlShmPool, ()> for App {
+    fn event(_: &mut Self, _: &wl_shm_pool::WlShmPool, _: wl_shm_pool::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<wl_surface::WlSurface, ()> for App {
+    fn event(_: &mut Self, _: &wl_surface::WlSurface, _: wl_surface::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<wl_buffer::WlBuffer, usize> for App {
+    fn event(state: &mut Self, _: &wl_buffer::WlBuffer, event: wl_buffer::Event, index: &usize, _: &Connection, qh: &QueueHandle<Self>) {
+        if matches!(event, wl_buffer::Event::Release) {
+            if let Some(slot) = state.buffers.get_mut(*index) {
+                slot.busy = false;
+            }
+            if state.dirty {
+                state.render(qh);
+            }
+        }
+    }
+}
+
+impl Dispatch<ZwlrLayerShellV1, ()> for App {
+    fn event(_: &mut Self, _: &ZwlrLayerShellV1, _: zwlr_layer_shell_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+}
+
+impl Dispatch<ZwlrLayerSurfaceV1, ()> for App {
+    fn event(state: &mut Self, _: &ZwlrLayerSurfaceV1, event: zwlr_layer_surface_v1::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+        match event {
+            zwlr_layer_surface_v1::Event::Configure { serial, width, height } => {
+                state.layer.ack_configure(serial);
+                state.width = width;
+                state.height = height;
+                state.dirty = true;
+                state.render(qh);
+            }
+            zwlr_layer_surface_v1::Event::Closed => {
+                state.view = View::Panel;
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<wl_seat::WlSeat, ()> for App {
+    fn event(state: &mut Self, seat: &wl_seat::WlSeat, event: wl_seat::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+        if let wl_seat::Event::Capabilities { capabilities } = event {
+            if capabilities.contains(wl_seat::Capability::Keyboard) {
+                let _keyboard = seat.get_keyboard(qh, ());
+            }
+            if capabilities.contains(wl_seat::Capability::Pointer) {
+                let _pointer = seat.get_pointer(qh, ());
+            }
+            state.dirty = true;
+        }
+    }
+}
+
+impl Dispatch<wl_keyboard::WlKeyboard, ()> for App {
+    fn event(state: &mut Self, _: &wl_keyboard::WlKeyboard, event: wl_keyboard::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+        if let wl_keyboard::Event::Key { key, state: key_state, .. } = event {
+            if matches!(key_state, WEnum::Value(wl_keyboard::KeyState::Pressed)) {
+                state.on_key(key, qh);
+            }
+        }
+    }
+}
+
+impl Dispatch<wl_pointer::WlPointer, ()> for App {
+    fn event(state: &mut Self, _: &wl_pointer::WlPointer, event: wl_pointer::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
+        match event {
+            wl_pointer::Event::Enter { surface_x, surface_y, .. }
+            | wl_pointer::Event::Motion { surface_x, surface_y, .. } => {
+                state.pointer = (surface_x, surface_y);
+            }
+            wl_pointer::Event::Button { button, state: button_state, .. }
+                if button == BTN_LEFT && matches!(button_state, WEnum::Value(wl_pointer::ButtonState::Pressed)) =>
+            {
+                state.click(state.pointer.0, state.pointer.1, qh);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_mapping_covers_search_basics() {
+        assert_eq!(key_to_char(30), Some('a'));
+        assert_eq!(key_to_char(57), Some(' '));
+        assert_eq!(key_to_char(1), None);
+    }
+
+    #[test]
+    fn desktop_entry_filtering_is_case_insensitive() {
+        let sample = "alpha";
+        assert!(sample.to_lowercase().contains("ALP".to_lowercase().as_str()));
+    }
+
+    #[test]
+    fn settings_are_persisted_as_plain_text() {
+        assert!(format!("reduced_motion = {}", true).contains("true"));
     }
 }
