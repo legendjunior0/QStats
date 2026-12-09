@@ -80,6 +80,8 @@ struct App {
     buffers: Vec<BufferSlot>,
     dirty: bool,
     pointer: (f64, f64),
+    keyboard: Option<wl_keyboard::WlKeyboard>,
+    pointer_device: Option<wl_pointer::WlPointer>,
     apps: Vec<AppEntry>,
     query: String,
     selected: usize,
@@ -224,9 +226,9 @@ impl App {
         match self.view {
             View::Launcher => {
                 let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
-                if y >= 132.0 && x >= card_x + 24.0 {
+                if y >= 194.0 && x >= card_x + 24.0 {
                     let col = if x < card_x + 380.0 { 0 } else { 1 };
-                    let row = ((y - 132.0) / 54.0).floor() as usize;
+                    let row = ((y - 194.0) / 54.0).floor() as usize;
                     let index = row * 2 + col;
                     self.selected = index.min(11);
                     self.launch_selected(qh);
@@ -245,7 +247,7 @@ impl App {
                 }
             }
             View::Media => {
-                if y >= 150.0 && y < 280.0 {
+                if y >= 282.0 && y < 336.0 {
                     let card_x = ((self.width.saturating_sub(760)) / 2) as f64;
                     let col = ((x - card_x - 24.0) / 180.0).floor() as i32;
                     match col {
@@ -391,6 +393,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let compositor: wl_compositor::WlCompositor = globals.bind(&qh, 4..=6, ())?;
     let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ())?;
     let layer_shell: ZwlrLayerShellV1 = globals.bind(&qh, 1..=4, ())?;
+    let _seat: wl_seat::WlSeat = globals.bind(&qh, 1..=9, ())?;
 
     let surface = compositor.create_surface(&qh, ());
     let layer = layer_shell.get_layer_surface(
@@ -421,6 +424,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         buffers: Vec::new(),
         dirty: true,
         pointer: (0.0, 0.0),
+        keyboard: None,
+        pointer_device: None,
         apps: scan_applications(),
         query: String::new(),
         selected: 0,
@@ -862,11 +867,22 @@ impl Dispatch<ZwlrLayerSurfaceV1, ()> for App {
 impl Dispatch<wl_seat::WlSeat, ()> for App {
     fn event(state: &mut Self, seat: &wl_seat::WlSeat, event: wl_seat::Event, _: &(), _: &Connection, qh: &QueueHandle<Self>) {
         if let wl_seat::Event::Capabilities { capabilities } = event {
-            if capabilities.contains(wl_seat::Capability::Keyboard) {
-                let _keyboard = seat.get_keyboard(qh, ());
-            }
-            if capabilities.contains(wl_seat::Capability::Pointer) {
-                let _pointer = seat.get_pointer(qh, ());
+            if let WEnum::Value(capabilities) = capabilities {
+                if capabilities.contains(wl_seat::Capability::Keyboard) {
+                    if state.keyboard.is_none() {
+                        state.keyboard = Some(seat.get_keyboard(qh, ()));
+                    }
+                } else if let Some(keyboard) = state.keyboard.take() {
+                    keyboard.release();
+                }
+
+                if capabilities.contains(wl_seat::Capability::Pointer) {
+                    if state.pointer_device.is_none() {
+                        state.pointer_device = Some(seat.get_pointer(qh, ()));
+                    }
+                } else if let Some(pointer) = state.pointer_device.take() {
+                    pointer.release();
+                }
             }
             state.dirty = true;
         }
